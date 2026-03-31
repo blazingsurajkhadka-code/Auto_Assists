@@ -22,6 +22,8 @@ model Settings {
   notificationPrefs Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@map("settings")
 }
 generator client {
   provider = "prisma-client-js"
@@ -58,6 +60,8 @@ model User {
   sentMessages        Message[]     @relation("SentMessages")
   receivedMessages    Message[]     @relation("ReceivedMessages")
   ratings             Rating[]
+
+  @@map("user")
 }
 
 model Vehicle {
@@ -73,6 +77,8 @@ model Vehicle {
   appointments Appointment[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+
+  @@map("vehicle")
 }
 
 model Appointment {
@@ -97,6 +103,8 @@ model Appointment {
   rating      Rating?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+
+  @@map("appointment")
 }
 
 model Invoice {
@@ -112,6 +120,8 @@ model Invoice {
   appointment     Appointment @relation(fields: [appointmentId], references: [id])
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+
+  @@map("invoice")
 }
 
 model Message {
@@ -125,6 +135,8 @@ model Message {
   appointment   Appointment? @relation(fields: [appointmentId], references: [id])
   read          Boolean      @default(false)
   createdAt     DateTime     @default(now())
+
+  @@map("message")
 }
 
 model Part {
@@ -142,6 +154,8 @@ model Part {
   jobParts  JobPart[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+
+  @@map("part")
 }
 
 model PartLog {
@@ -153,6 +167,8 @@ model PartLog {
   part      Part     @relation(fields: [partId], references: [id])
   userId    Int?
   createdAt DateTime @default(now())
+
+  @@map("partlog")
 }
 
 model JobPart {
@@ -165,6 +181,8 @@ model JobPart {
   part          Part        @relation(fields: [partId], references: [id])
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  @@map("jobpart")
 }
 
 model JobUpdate {
@@ -173,6 +191,8 @@ model JobUpdate {
   appointmentId Int
   appointment   Appointment @relation(fields: [appointmentId], references: [id])
   createdAt     DateTime    @default(now())
+
+  @@map("jobupdate")
 }
 
 model Rating {
@@ -190,6 +210,7 @@ model Rating {
 
   @@index([customerId])
   @@index([serviceName])
+  @@map("rating")
 }
 
 model PendingPartPayment {
@@ -203,4 +224,5 @@ model PendingPartPayment {
   updatedAt      DateTime @updatedAt
 
   @@index([status])
+  @@map("pendingpartpayment")
 }
