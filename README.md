@@ -21,40 +21,46 @@ Second year project for Itahari International College.
 
 ## Deployment
 
-This project is easiest to deploy as:
+This project can now be deployed as one web app:
 
-- `frontend` on Vercel
-- `backend` on Render
-- MySQL on Railway, PlanetScale, or another managed MySQL provider
+- Vite frontend is built into `frontend/dist`
+- Express serves the built frontend and the `/api/*` routes from the same server
+- You still need an external MySQL database for Prisma
 
-### Frontend deployment
+### One-service deployment
 
-Deploy the `frontend` folder with these settings:
+Recommended platform:
 
-- Build command: `npm run build`
-- Output directory: `dist`
-- Environment variables:
-- `VITE_API_URL=https://your-backend-domain.onrender.com/api`
-- `VITE_SOCKET_URL=https://your-backend-domain.onrender.com`
+- Render web service for the app
+- Railway MySQL or another managed MySQL provider for the database
 
-### Backend deployment
+The repo includes a root [package.json](/c:/Users/Acer%20%20predator/Desktop/24046118%20Suraj%20khadka/03%20Developement/package.json) and `render.yaml` so Render can build the whole project from one deploy.
 
-Deploy the `backend` folder with these settings:
+### Render settings
 
-- Build command: `npm install && npm run db:generate`
+- Build command: `npm run install:all && npm run build`
 - Start command: `npm start`
-- Environment variables:
+
+Set these environment variables on Render:
+
 - `DATABASE_URL=your-managed-mysql-url`
 - `JWT_SECRET=your-secure-secret`
-- `FRONTEND_URL=https://your-frontend-domain.vercel.app`
-- `CORS_ORIGIN=https://your-frontend-domain.vercel.app`
+- `FRONTEND_URL=https://your-app.onrender.com`
+- `CORS_ORIGIN=https://your-app.onrender.com`
 
-After the backend is first deployed, run:
+After the first deploy, run this once in the Render shell:
 
-- `npm run db:deploy`
+- `npm run db:deploy --prefix backend`
+
+### Local production test
+
+1. Run `npm run install:all`
+2. Run `npm run build`
+3. Run `npm start`
+4. Open `http://localhost:5000`
 
 ### Notes
 
-- The frontend now reads API and socket URLs from environment variables instead of hardcoded localhost values.
-- The backend now uses `node index.js` for production and keeps `nodemon` only for local development.
+- The frontend now reads API and socket URLs from environment variables for local development, but in one-service deployment it can use the same origin.
+- The backend uses `node index.js` for production and `nodemon` only for local development.
 - Vite build currently succeeds, but the main JavaScript bundle is large and may be worth splitting later for performance.

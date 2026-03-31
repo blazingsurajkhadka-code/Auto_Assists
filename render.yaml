@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: auto-assists
+    runtime: node
+    rootDir: .
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20

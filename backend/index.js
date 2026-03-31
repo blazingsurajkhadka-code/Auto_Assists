@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const http = require('http');
+const path = require('path');
+const fs = require('fs');
 const { Server } = require('socket.io');
 require('dotenv').config();
 
@@ -63,6 +65,17 @@ app.use('/api/ratings', ratingRoutes);
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', message: 'Backend is running' });
 });
+
+const frontendDistPath = path.join(__dirname, '../frontend/dist');
+const hasFrontendBuild = fs.existsSync(frontendDistPath);
+
+if (hasFrontendBuild) {
+  app.use(express.static(frontendDistPath));
+
+  app.get(/^(?!\/api|\/health).*/, (req, res) => {
+    res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+}
 
 
 server.listen(PORT, () => {
