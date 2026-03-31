@@ -20,11 +20,19 @@ const ratingRoutes = require('./routes/ratingRoutes');
 const prisma = require('./config/db');
 
 const server = http.createServer(app);
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: allowedOrigins.length ? allowedOrigins : true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  credentials: true,
+};
+
 const io = new Server(server, {
-  cors: {
-    origin: "*", 
-    methods: ["GET", "POST"]
-  }
+  cors: corsOptions
 });
 
 // Import socket utility
@@ -35,7 +43,7 @@ initSocket(io);
 const { startReminderJob } = require('./utils/reminderJob');
 startReminderJob();
 
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Routes

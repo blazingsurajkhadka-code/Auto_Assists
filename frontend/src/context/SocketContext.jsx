@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 
 const SocketContext = createContext();
+const socketUrl = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 
 export const SocketProvider = ({ children }) => {
     const { user } = useAuth();
@@ -10,7 +11,7 @@ export const SocketProvider = ({ children }) => {
 
     useEffect(() => {
         if (user) {
-            const newSocket = io('http://localhost:5000');
+            const newSocket = io(socketUrl);
             setSocket(newSocket);
 
             newSocket.emit('join_room', `user_${user.id}`);
@@ -22,6 +23,8 @@ export const SocketProvider = ({ children }) => {
                 newSocket.disconnect();
             };
         }
+
+        setSocket(null);
     }, [user]);
 
     const joinAppointmentRoom = (appointmentId) => {
