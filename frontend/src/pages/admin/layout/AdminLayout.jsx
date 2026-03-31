@@ -109,15 +109,15 @@ const AdminLayout = () => {
 
     const fetchNotifications = useCallback(async () => {
         try {
-            const [bookingsRes, inventoryRes, paymentsRes] = await Promise.all([
+            const [bookingsResult, inventoryResult, paymentsResult] = await Promise.allSettled([
                 api.get('/bookings/admin'),
                 api.get('/inventory'),
                 api.get('/payment/admin/notifications')
             ]);
 
-            const bookings = bookingsRes.data || [];
-            const inventory = inventoryRes.data || [];
-            const paymentStats = paymentsRes.data || {};
+            const bookings = bookingsResult.status === 'fulfilled' ? (bookingsResult.value.data || []) : [];
+            const inventory = inventoryResult.status === 'fulfilled' ? (inventoryResult.value.data || []) : [];
+            const paymentStats = paymentsResult.status === 'fulfilled' ? (paymentsResult.value.data || {}) : {};
 
                 const getStock = (item) => {
                     const raw = item?.stock ?? item?.quantity ?? 0;
@@ -205,16 +205,26 @@ const AdminLayout = () => {
                 });
             }
 
+            if (prefs.paymentConfirmations && Array.isArray(paymentStats.items)) {
+                paymentStats.items.forEach((item) => {
+                    nextNotifications.push({
+                        id: item.id,
+                        type: 'success',
+                        title: item.title,
+                        message: item.message
+                    });
+                });
+            }
+
             setNotifications((prev) => {
                 const realtimeNotifications = prev.filter((item) => item.isRealtime);
                 const baseNotifications = nextNotifications.filter(
                     (item) => !realtimeNotifications.some((existing) => existing.id === item.id)
                 );
-                return [...realtimeNotifications, ...baseNotifications];
+                return [...realtimeNotifications, ...baseNotifications].slice(0, 20);
             });
         } catch (error) {
             console.error('Error fetching admin notifications:', error);
-            setNotifications([]);
             setSidebarBadgeCounts({ appointments: 0, inventory: 0 });
         }
     }, []);

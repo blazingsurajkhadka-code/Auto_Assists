@@ -30,6 +30,8 @@ import {
 } from './pages';
 import Register from './pages/auth/Register';
 import Login from './pages/auth/Login';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import Dashboard from './pages/core/Dashboard';
 import AdminLayout from './pages/admin/layout/AdminLayout';
 import AdminOverview from './pages/admin/overview/AdminOverview';
@@ -58,6 +60,8 @@ function App() {
             <Route path="/help-center" element={<HelpCenterPage />} />
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/payment-success" element={<PaymentSuccess />} />
             <Route path="/admin" element={<AdminLayout />}>
@@ -92,6 +96,7 @@ function App() {
               <Route path="parts" element={<MechanicParts />} />
               <Route path="profile" element={<MechanicProfile />} />
             </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Router>
       </SocketProvider>

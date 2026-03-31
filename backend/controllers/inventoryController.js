@@ -287,6 +287,13 @@ const getPartsSalesRevenue = async (req, res) => {
         const now = new Date();
         const currentYear = now.getFullYear();
         const currentMonth = now.getMonth();
+        const startOfWeek = new Date(now);
+        const dayOfWeek = startOfWeek.getDay();
+        const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        startOfWeek.setDate(now.getDate() + mondayOffset);
+        startOfWeek.setHours(0, 0, 0, 0);
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(startOfWeek.getDate() + 7);
 
         // Find all Stock Out logs with 'Customer purchase' in notes
         const logs = await prisma.partLog.findMany({
@@ -301,6 +308,8 @@ const getPartsSalesRevenue = async (req, res) => {
         let totalRevenueMonth = 0;
         let totalRevenueYear = 0;
         const monthlyRevenue = new Array(12).fill(0);
+        const weeklyRevenue = new Array(7).fill(0);
+        const monthlyWeekRevenue = new Array(4).fill(0);
 
         logs.forEach(log => {
             const price = log.part?.price || 0;
@@ -312,6 +321,14 @@ const getPartsSalesRevenue = async (req, res) => {
                 monthlyRevenue[logDate.getMonth()] += revenue;
                 if (logDate.getMonth() === currentMonth) {
                     totalRevenueMonth += revenue;
+                    const weekOfMonth = Math.min(Math.floor(logDate.getDate() / 8), 3);
+                    monthlyWeekRevenue[weekOfMonth] += revenue;
+                }
+            }
+            if (logDate >= startOfWeek && logDate < endOfWeek) {
+                const weekdayIndex = Math.floor((logDate - startOfWeek) / (1000 * 60 * 60 * 24));
+                if (weekdayIndex >= 0 && weekdayIndex < 7) {
+                    weeklyRevenue[weekdayIndex] += revenue;
                 }
             }
         });
@@ -320,6 +337,8 @@ const getPartsSalesRevenue = async (req, res) => {
             totalRevenue,
             thisMonth: totalRevenueMonth,
             thisYear: totalRevenueYear,
+            weeklyRevenue,
+            monthlyWeekRevenue,
             monthlyRevenue
         });
     } catch (error) {

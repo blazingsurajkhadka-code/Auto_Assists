@@ -31,20 +31,17 @@ const AdminRevenue = () => {
 
     useEffect(() => {
         if (!stats) return;
-        // Combine mechanic and direct parts sales for monthly revenue
         const combinedMonthly = (stats.monthlyRevenue || []).map((val, i) => val + (directPartsStats.monthlyRevenue?.[i] || 0));
         if (range === 'Y') {
             setFilteredRevenue(combinedMonthly);
         } else if (range === 'M') {
-            // Last 4 weeks (simulate by dividing current month revenue by 4)
-            const month = new Date().getMonth();
-            const monthVal = combinedMonthly[month] || 0;
-            setFilteredRevenue(Array(4).fill(Math.round(monthVal / 4)));
+            const serviceMonthWeeks = stats.monthlyWeekRevenue || Array(4).fill(0);
+            const partsMonthWeeks = directPartsStats.monthlyWeekRevenue || Array(4).fill(0);
+            setFilteredRevenue(serviceMonthWeeks.map((val, i) => val + (partsMonthWeeks[i] || 0)));
         } else if (range === 'W') {
-            // Last 7 days (simulate by dividing current month revenue by 7)
-            const month = new Date().getMonth();
-            const monthVal = combinedMonthly[month] || 0;
-            setFilteredRevenue(Array(7).fill(Math.round(monthVal / 7)));
+            const serviceWeek = stats.weeklyRevenue || Array(7).fill(0);
+            const partsWeek = directPartsStats.weeklyRevenue || Array(7).fill(0);
+            setFilteredRevenue(serviceWeek.map((val, i) => val + (partsWeek[i] || 0)));
         }
     }, [stats, directPartsStats, range]);
 
@@ -67,19 +64,22 @@ const AdminRevenue = () => {
     const monthLabels = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
     const weekLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const fourWeeks = ['Wk1', 'Wk2', 'Wk3', 'Wk4'];
-    // Pick correct service breakdown for selected range
-    let serviceBreakdown = stats?.serviceBreakdown || [];
-    if (range === 'M' && stats?.serviceBreakdownMonth) serviceBreakdown = stats.serviceBreakdownMonth;
-    else if (range === 'Y' && stats?.serviceBreakdownYear) serviceBreakdown = stats.serviceBreakdownYear;
+    const serviceBreakdownSource =
+        range === 'W'
+            ? (stats?.serviceBreakdownWeek || [])
+            : range === 'M'
+                ? (stats?.serviceBreakdownMonth || [])
+                : (stats?.serviceBreakdownYear || stats?.serviceBreakdown || []);
+    const directPartsRevenueForRange =
+        range === 'W'
+            ? (directPartsStats.weeklyRevenue || []).reduce((sum, value) => sum + value, 0)
+            : range === 'M'
+                ? (directPartsStats.thisMonth || 0)
+                : (directPartsStats.thisYear || 0);
+    const breakdownMap = new Map(serviceBreakdownSource.map((entry) => [entry.name, entry.value]));
+    breakdownMap.set('Parts', (breakdownMap.get('Parts') || 0) + directPartsRevenueForRange);
+    const serviceBreakdown = Array.from(breakdownMap.entries()).map(([name, value]) => ({ name, value }));
     const totalServiceValue = serviceBreakdown.reduce((sum, s) => sum + s.value, 0) || 1;
-
-    // Find mechanic job parts revenue from serviceBreakdown
-    let mechanicPartsRevenue = 0;
-    if (serviceBreakdown) {
-        const partsEntry = serviceBreakdown.find((s) => s.name === 'Parts');
-        mechanicPartsRevenue = partsEntry ? partsEntry.value : 0;
-    }
-    const combinedPartsRevenue = mechanicPartsRevenue + (directPartsStats.totalRevenue || 0);
 
     // Combine mechanic and direct parts sales revenue for total, month, year
     const combinedTotalRevenue = Math.round((stats?.thisYear || 0) + (directPartsStats.thisYear || 0));
@@ -140,7 +140,7 @@ const AdminRevenue = () => {
                                     key={s.name}
                                     label={s.name}
                                     pct={Math.round((s.value / totalServiceValue) * 100)}
-                                    amt={`Rs. ${s.name === 'Parts' ? combinedPartsRevenue.toLocaleString() : s.value.toLocaleString()}`}
+                                    amt={`Rs. ${s.value.toLocaleString()}`}
                                     color={['orange', 'blue', 'green', 'purple', 'gray'][i % 5]}
                                     isLast={i === serviceBreakdown.length - 1}
                                 />

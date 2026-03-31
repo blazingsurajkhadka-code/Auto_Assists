@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import api from '../../../api/axios';
 import './MechanicJobs.css';
 
@@ -71,6 +72,7 @@ const MechanicJobs = () => {
     useEffect(() => {
         if (activeJob) {
             fetchJobData();
+            setLaborCost(activeJob.invoice?.laborCost || 0);
         }
     }, [activeJob]);
 
@@ -86,24 +88,37 @@ const MechanicJobs = () => {
 
     const handleMarkDone = async () => {
         if (!activeJob) return;
+        setLaborCost(activeJob.invoice?.laborCost || 0);
+        setShowInvoiceModal(true);
+    };
+
+    const handleOpenEstimateEditor = () => {
+        if (!activeJob) return;
+        setLaborCost(activeJob.invoice?.laborCost || 0);
         setShowInvoiceModal(true);
     };
 
     const finalizeJobWithInvoice = async () => {
         try {
             setIsSubmitting(true);
-            // 1. Create Invoice
-            await api.post(`/invoices/${activeJob.id}`, { laborCost: parseFloat(laborCost) });
-
-            // 2. Update Job Status
-            await updateJob(activeJob.id, { status: 'Completed', stage: 'Ready for Pickup', progress: 100 });
+            if (activeJob.status === 'Estimate Approved') {
+                await updateJob(activeJob.id, { status: 'Completed', stage: 'Ready for Pickup', progress: 100 });
+                alert('Job finalized after customer estimate approval.');
+            } else {
+                await api.post(`/bookings/${activeJob.id}/estimate`, { laborCost: parseFloat(laborCost) });
+                await fetchJobs();
+                await fetchJobData();
+                alert('Estimate sent to customer for approval.');
+            }
 
             setShowInvoiceModal(false);
             setLaborCost(0);
-            alert('✅ Job finalized and invoice generated!');
+            if (activeJob.status !== 'Estimate Approved') {
+                return;
+            }
         } catch (error) {
-            console.error('Error finalizing job:', error);
-            alert('Failed to generate invoice');
+            console.error('Error handling estimate workflow:', error);
+            alert(error.response?.data?.error || 'Failed to continue job workflow');
         } finally {
             setIsSubmitting(false);
         }
@@ -121,7 +136,7 @@ const MechanicJobs = () => {
 
         // If next stage is the final one, don't auto-complete
         if (nextStage.name === 'Ready for Pickup') {
-            alert('🏁 This is the final stage. Please use "Finalize Job" to set labor cost and complete the service.');
+            alert('This is the final stage. Please use "Finalize Job" to send the estimate or complete the service.');
             return;
         }
 
@@ -132,7 +147,7 @@ const MechanicJobs = () => {
                 stage: nextStage.name,
                 progress: nextStage.progress
             });
-            alert(`✅ Next Stage: ${nextStage.name}`);
+            alert(`Next stage: ${nextStage.name}`);
         } catch (error) {
             console.error('Error updating stage:', error);
         } finally {
@@ -292,20 +307,52 @@ const MechanicJobs = () => {
                                         START JOB NOW
                                     </button>
                                 )}
-                                {activeJob.status === 'In Progress' && (
+                                {(activeJob.status === 'In Progress' || activeJob.status === 'Estimate Rejected') && (
                                     <>
                                         <button
                                             className="mechanic-jobs__next-btn"
                                             onClick={handleNextStage}
                                             disabled={isSubmitting}
                                         >
-                                            ⏭ Next Stage
+                                            Next Stage
                                         </button>
                                         <button
                                             className="mechanic-jobs__finalize-btn"
-                                            onClick={handleMarkDone}
+                                            onClick={handleOpenEstimateEditor}
                                         >
-                                            ✓ Finalize Job
+                                            {activeJob.status === 'Estimate Rejected' ? 'Update Estimate' : 'Send Estimate'}
+                                        </button>
+                                    </>
+                                )}
+                                {activeJob.status === 'Estimate Pending Approval' && (
+                                    <>
+                                        <button className="mechanic-jobs__finalize-btn" disabled>
+                                            Waiting For Customer Approval
+                                        </button>
+                                        <button
+                                            className="mechanic-jobs__next-btn"
+                                            onClick={handleOpenEstimateEditor}
+                                            disabled={isSubmitting}
+                                        >
+                                            Revise Estimate
+                                        </button>
+                                    </>
+                                )}
+                                {activeJob.status === 'Estimate Approved' && (
+                                    <>
+                                        <button
+                                            className="mechanic-jobs__next-btn"
+                                            onClick={handleOpenEstimateEditor}
+                                            disabled={isSubmitting}
+                                        >
+                                            Edit Price
+                                        </button>
+                                        <button
+                                            className="mechanic-jobs__finalize-btn"
+                                            onClick={finalizeJobWithInvoice}
+                                            disabled={isSubmitting}
+                                        >
+                                            Finalize Job
                                         </button>
                                     </>
                                 )}
@@ -466,7 +513,7 @@ const MechanicJobs = () => {
                                     />
                                     <div className="mechanic-jobs__customer-action">
                                         <button className="mechanic-jobs__customer-btn" onClick={() => navigate('/mechanic/chat', { state: { customerId: activeJob.userId } })}>
-                                            💬 Message {activeJob.user?.name}
+                                            Message {activeJob.user?.name}
                                         </button>
                                     </div>
                                 </div>
@@ -479,8 +526,14 @@ const MechanicJobs = () => {
                 <div className="mechanic-jobs__modal-overlay">
                     <div className="mechanic-jobs__modal">
                         <div className="mechanic-jobs__modal-body">
-                            <h3 className="mechanic-jobs__modal-title">Finalize Job</h3>
-                            <p className="mechanic-jobs__modal-text">Enter the labor cost to generate the final invoice for the customer.</p>
+                            <h3 className="mechanic-jobs__modal-title">
+                                {['Estimate Pending Approval', 'Estimate Approved', 'Estimate Rejected'].includes(activeJob?.status)
+                                    ? 'Revise Estimate'
+                                    : 'Send Estimate For Approval'}
+                            </h3>
+                            <p className="mechanic-jobs__modal-text">
+                                Update labor cost and parts before final completion. If you change the amount, the estimate will be sent again for customer approval.
+                            </p>
 
                             <div className="mechanic-jobs__modal-stack">
                                 <div>
@@ -562,7 +615,7 @@ const MechanicJobs = () => {
                                         <span className="mechanic-jobs__estimate-value">Rs. {laborCostForInvoice.toLocaleString()}</span>
                                     </div>
                                     <div className="mechanic-jobs__estimate-row mechanic-jobs__estimate-row--total">
-                                        <span className="mechanic-jobs__estimate-total-label">Estimated Total:</span>
+                                        <span className="mechanic-jobs__estimate-total-label">Estimate Total:</span>
                                         <span className="mechanic-jobs__estimate-total">
                                             {estimatedTotalForInvoice.toLocaleString()}
                                         </span>
@@ -582,7 +635,7 @@ const MechanicJobs = () => {
                                     onClick={finalizeJobWithInvoice}
                                     disabled={isSubmitting}
                                 >
-                                    {isSubmitting ? 'Finalizing...' : 'Finalize & Invoice'}
+                                    {isSubmitting ? 'Saving...' : (['Estimate Pending Approval', 'Estimate Approved', 'Estimate Rejected'].includes(activeJob?.status) ? 'Save And Resend' : 'Send Estimate')}
                                 </button>
                             </div>
                         </div>
@@ -606,7 +659,7 @@ const TabBtn = ({ label, active, onClick }) => (
 const StepItem = ({ num, title, desc, time, done = false, current = false }) => (
     <div className="mechanic-jobs__step-row">
         <div className={`mechanic-jobs__step-num ${done ? 'mechanic-jobs__step-num--done' : current ? 'mechanic-jobs__step-num--current' : ''}`}>
-            {done ? '✓' : num}
+            {done ? <Check size={16} /> : num}
         </div>
         <div>
             <div className="mechanic-jobs__step-title">{title}</div>

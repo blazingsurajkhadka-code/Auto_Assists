@@ -195,11 +195,82 @@
   padding: 1rem;
 }
 
+.mechanic-chat__pending {
+  max-width: 760px;
+  margin: 0 auto 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid #e2e2de;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.mechanic-chat__pending-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+  font-size: 11px;
+  font-weight: 800;
+  color: #6b6b67;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mechanic-chat__pending-remove {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d7d7d2;
+  border-radius: 10px;
+  background: #fff;
+  color: #6b6b67;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mechanic-chat__pending-image,
+.mechanic-chat__media-image {
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 180px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #e2e2de;
+}
+
+.mechanic-chat__pending-audio,
+.mechanic-chat__media-audio {
+  display: block;
+  max-width: 240px;
+}
+
 .mechanic-chat__composer {
   max-width: 760px;
   margin: 0 auto;
   display: flex;
   gap: 0.5rem;
+}
+
+.mechanic-chat__media-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e2e2de;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #6b6b67;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mechanic-chat__media-btn--recording {
+  color: #e85d04;
+  border-color: #f3c7af;
+  background: #fff1eb;
 }
 
 .mechanic-chat__input {

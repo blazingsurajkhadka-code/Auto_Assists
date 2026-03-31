@@ -56,7 +56,7 @@ const Footer = ({ className = '' }) => {
                 </div>
 
                 <div className="site-footer__bottom">
-                    <p>© 2026 Auto Assist. All rights reserved.</p>
+                    <p>Copyright 2026 Auto Assist. All rights reserved.</p>
                     <p>Made with care for garages everywhere.</p>
                 </div>
             </div>

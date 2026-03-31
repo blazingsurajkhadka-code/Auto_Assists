@@ -8,10 +8,13 @@ import {
     ClipboardList,
     Wrench,
     Search,
-    Car
+    Car,
+    Hammer,
+    MapPin
 } from 'lucide-react';
 
 const STAGES = ['Vehicle Checked In', 'Diagnostic', 'Parts Replacement', 'Quality Check', 'Ready for Pickup'];
+const TRACKABLE_STATUSES = ['Estimate Pending Approval', 'Estimate Approved', 'Estimate Rejected', 'In Progress', 'Pending', 'Completed'];
 
 const CustomerTracking = () => {
     const navigate = useNavigate();
@@ -35,6 +38,9 @@ const CustomerTracking = () => {
         try {
             const res = await api.get('/bookings');
             const job =
+                res.data.find((b) => b.status === 'Estimate Pending Approval') ||
+                res.data.find((b) => b.status === 'Estimate Approved') ||
+                res.data.find((b) => b.status === 'Estimate Rejected') ||
                 res.data.find((b) => b.status === 'In Progress') ||
                 res.data.find((b) => b.status === 'Pending') ||
                 res.data.find((b) => b.status === 'Completed' && b.stage === 'Ready for Pickup');
@@ -48,9 +54,14 @@ const CustomerTracking = () => {
                 setJobParts(partsRes.data || []);
                 setJobUpdates(updatesRes.data || []);
 
-                if (job.status === 'Completed') {
+                if (TRACKABLE_STATUSES.includes(job.status) && (job.invoice || job.status.startsWith('Estimate'))) {
                     fetchInvoice(job.id);
                 }
+            } else {
+                setActiveJob(null);
+                setJobParts([]);
+                setJobUpdates([]);
+                setInvoice(null);
             }
         } catch (error) {
             console.error('Error fetching tracking data:', error);
@@ -64,6 +75,36 @@ const CustomerTracking = () => {
         const interval = setInterval(fetchActiveJob, 30000);
         return () => clearInterval(interval);
     }, [fetchActiveJob]);
+
+    const handleEstimateResponse = async (action) => {
+        if (!activeJob) return;
+
+        const comment = window.prompt(
+            action === 'approve'
+                ? 'Optional note for approval:'
+                : 'Why are you rejecting this estimate?'
+        ) || '';
+
+        try {
+            await api.post(`/bookings/${activeJob.id}/estimate/respond`, { action, comment });
+            await fetchActiveJob();
+        } catch (error) {
+            alert(error.response?.data?.error || 'Failed to respond to estimate');
+        }
+    };
+
+    const handleCancelBooking = async () => {
+        if (!activeJob) return;
+        const reason = window.prompt('Why do you want to cancel this booking?') || '';
+
+        try {
+            await api.post(`/bookings/${activeJob.id}/cancel`, { reason });
+            await fetchActiveJob();
+            alert('Booking cancelled successfully.');
+        } catch (error) {
+            alert(error.response?.data?.error || 'Failed to cancel booking');
+        }
+    };
 
     const getInitials = (name) => {
         if (!name) return '??';
@@ -83,7 +124,7 @@ const CustomerTracking = () => {
     if (!activeJob) {
         return (
             <div className="customer-tracking-empty">
-                <div className="customer-tracking-empty__icon">📍</div>
+                <div className="customer-tracking-empty__icon"><MapPin size={28} /></div>
                 <h2 className="customer-tracking-empty__title">No Active Tracking</h2>
                 <p className="customer-tracking-empty__note">
                     You don't have any vehicles currently in service or scheduled for immediate repair.
@@ -107,7 +148,7 @@ const CustomerTracking = () => {
             <div className="customer-tracking-shell">
                 <section className="customer-tracking-status-card">
                     <div className="customer-tracking-status-card__head">
-                        <div>
+                        <div className="customer-tracking-status-card__summary">
                             <div className="customer-tracking-status-card__title">
                                 {activeJob.vehicle?.make} {activeJob.vehicle?.model} - {activeJob.service}
                             </div>
@@ -115,7 +156,30 @@ const CustomerTracking = () => {
                                 Current Stage: <span>{activeJob.stage || 'Checked In'}</span> · Tracking since {new Date(activeJob.createdAt).toLocaleDateString()}
                             </div>
                         </div>
-                        <div className="customer-tracking-status-card__actions">
+                        <div className="customer-tracking-status-card__controls">
+                            <div className="customer-tracking-status-card__actions">
+                            {activeJob.status === 'Estimate Pending Approval' && (
+                                <>
+                                    <button
+                                        onClick={() => setShowInvoiceModal(true)}
+                                        className="customer-tracking-status-card__invoice-btn"
+                                    >
+                                        View Estimate
+                                    </button>
+                                    <button
+                                        onClick={() => handleEstimateResponse('approve')}
+                                        className="customer-tracking-status-card__invoice-btn"
+                                    >
+                                        Approve
+                                    </button>
+                                    <button
+                                        onClick={() => handleEstimateResponse('reject')}
+                                        className="customer-tracking-status-card__invoice-btn"
+                                    >
+                                        Reject
+                                    </button>
+                                </>
+                            )}
                             {activeJob.status === 'Completed' && (
                                 <button
                                     onClick={() => setShowInvoiceModal(true)}
@@ -124,6 +188,15 @@ const CustomerTracking = () => {
                                     View Invoice
                                 </button>
                             )}
+                            {['Pending', 'Estimate Pending Approval', 'Estimate Approved', 'Estimate Rejected'].includes(activeJob.status) && (
+                                <button
+                                    onClick={handleCancelBooking}
+                                    className="customer-tracking-status-card__invoice-btn"
+                                >
+                                    Cancel Booking
+                                </button>
+                            )}
+                            </div>
                             <span className={`customer-tracking-status-pill ${activeJob.status === 'In Progress' ? 'is-progress' : 'is-other'}`}>
                                 <span className="customer-tracking-status-pill__dot"></span>
                                 {activeJob.status}
@@ -150,7 +223,7 @@ const CustomerTracking = () => {
                     </div>
                     <div className="customer-tracking-mech-card__meta">
                         <div className="customer-tracking-mech-card__name">{activeJob.mechanic?.name || 'Assigning Mechanic...'}</div>
-                        <div className="customer-tracking-mech-card__spec">{activeJob.mechanic?.speciality || 'General Specialist'} · ⭐ 4.8</div>
+                        <div className="customer-tracking-mech-card__spec">{activeJob.mechanic?.speciality || 'General Specialist'} · Rating 4.8</div>
                         <div className="customer-tracking-mech-card__online"><span></span>Online now</div>
                     </div>
                     {activeJob.mechanicId && (
@@ -230,7 +303,7 @@ const StepChip = ({ icon, label, done = false, active = false }) => (
 
 const LiveUpdateItem = ({ msg, time, name, isNew = false, isLast = false }) => (
     <div className={`customer-tracking-update-item ${!isLast ? 'has-divider' : ''}`}>
-        <div className="customer-tracking-update-item__icon">🔧</div>
+        <div className="customer-tracking-update-item__icon"><Hammer size={16} /></div>
         <div className="customer-tracking-update-item__copy">
             <div className="customer-tracking-update-item__msg">{msg}</div>
             <div className="customer-tracking-update-item__meta">{time} · {name}</div>

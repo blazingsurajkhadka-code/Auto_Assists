@@ -1,9 +1,11 @@
 import './CustomerChat.css';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import { ImagePlus, Mic, MoreHorizontal, Plus, Search, Send, Square, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useSocket } from '../../../context/SocketContext';
 import api from '../../../api/axios';
+import { buildChatMediaMessage, parseChatMessage } from '../../../features/chat/chatMessage';
 
 const CustomerChat = () => {
     const location = useLocation();
@@ -16,6 +18,13 @@ const CustomerChat = () => {
     const [recentChats, setRecentChats] = useState([]);
     const [isSupportMode, setIsSupportMode] = useState(Boolean(location.state?.supportMode));
     const [supportWindow, setSupportWindow] = useState({ canMessage: true, reason: 'active' });
+    const [previewImage, setPreviewImage] = useState('');
+    const [previewZoom, setPreviewZoom] = useState(1);
+    const [pendingMedia, setPendingMedia] = useState(null);
+    const fileInputRef = useRef(null);
+    const mediaRecorderRef = useRef(null);
+    const mediaChunksRef = useRef([]);
+    const [isRecording, setIsRecording] = useState(false);
 
     useEffect(() => {
         if (activeChat && recentChats.length > 0) {
@@ -66,7 +75,7 @@ const CustomerChat = () => {
                         seen.add(otherUser.id);
                         chats.push({
                             user: otherUser,
-                            lastMsg: msg.content,
+                            lastMsg: parseChatMessage(msg.content).preview,
                             time: new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         });
                     }
@@ -121,10 +130,21 @@ const CustomerChat = () => {
     };
 
     const sendMessageHandler = async () => {
-        if (!input.trim() || !activeChat) return;
+        if ((!input.trim() && !pendingMedia) || !activeChat) return;
 
         const currentInput = input.trim();
+        const contentToSend = pendingMedia
+            ? buildChatMediaMessage({
+                type: pendingMedia.kind,
+                dataUrl: pendingMedia.dataUrl,
+                fileName: pendingMedia.fileName,
+                mimeType: pendingMedia.mimeType,
+                text: currentInput
+            })
+            : currentInput;
+
         setInput('');
+        setPendingMedia(null);
 
         const isAdminChat = activeChatUser?.role === 'ADMIN';
 
@@ -135,7 +155,7 @@ const CustomerChat = () => {
             try {
                 const res = await api.post('/messages/payment-support/send', {
                     adminId: activeChat,
-                    content: currentInput
+                    content: contentToSend
                 });
 
                 setMessages((prev) => [...prev, ...(res.data?.messages || [])]);
@@ -152,7 +172,7 @@ const CustomerChat = () => {
         const messageData = {
             senderId: user.id,
             receiverId: activeChat,
-            content: currentInput
+            content: contentToSend
         };
 
         sendMessage(messageData);
@@ -161,11 +181,72 @@ const CustomerChat = () => {
             {
                 id: Date.now(),
                 senderId: user.id,
-                content: currentInput,
+                content: contentToSend,
                 createdAt: new Date().toISOString(),
                 sender: { id: user.id, name: user.name }
             }
         ]));
+    };
+
+    const handleImageSelect = async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+            setPendingMedia({
+                kind: 'image',
+                dataUrl: reader.result,
+                fileName: file.name,
+                mimeType: file.type
+            });
+        };
+        reader.readAsDataURL(file);
+        event.target.value = '';
+    };
+
+    const toggleVoiceRecording = async () => {
+        if (isRecording && mediaRecorderRef.current) {
+            mediaRecorderRef.current.stop();
+            setIsRecording(false);
+            return;
+        }
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            mediaRecorderRef.current = recorder;
+            mediaChunksRef.current = [];
+
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) mediaChunksRef.current.push(event.data);
+            };
+
+            recorder.onstop = async () => {
+                const audioBlob = new Blob(mediaChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    setPendingMedia({
+                        kind: 'audio',
+                        dataUrl: reader.result,
+                        fileName: `voice-${Date.now()}.webm`,
+                        mimeType: audioBlob.type
+                    });
+                };
+                reader.readAsDataURL(audioBlob);
+                stream.getTracks().forEach((track) => track.stop());
+            };
+
+            recorder.start();
+            setIsRecording(true);
+        } catch (error) {
+            console.error('Voice recording failed:', error);
+        }
+    };
+
+    const openImagePreview = (imageUrl) => {
+        setPreviewImage(imageUrl);
+        setPreviewZoom(1);
     };
 
     return (
@@ -174,11 +255,13 @@ const CustomerChat = () => {
                 <div className="customer-chat-sidebar__head">
                     <div className="customer-chat-sidebar__title-row">
                         <h2 className="customer-chat-sidebar__title">Messages</h2>
-                        <div className="customer-chat-sidebar__add-btn">+</div>
+                        <div className="customer-chat-sidebar__add-btn">
+                            <Plus size={16} />
+                        </div>
                     </div>
                     <div className="customer-chat-sidebar__search-wrap">
                         <input className="customer-chat-sidebar__search-input" placeholder="Search conversations..." />
-                        <span className="customer-chat-sidebar__search-icon">S</span>
+                        <span className="customer-chat-sidebar__search-icon"><Search size={13} /></span>
                     </div>
                 </div>
 
@@ -212,7 +295,7 @@ const CustomerChat = () => {
                             </div>
                         </div>
                     </div>
-                    <button className="customer-chat-main__menu-btn">...</button>
+                    <button className="customer-chat-main__menu-btn"><MoreHorizontal size={18} /></button>
                 </div>
 
                 <div className="customer-chat-main__messages">
@@ -224,32 +307,93 @@ const CustomerChat = () => {
                         </div>
                     )}
                     <div className="customer-chat-main__day-marker-wrap">
-                        <span className="customer-chat-main__day-marker">Today | March 03</span>
+                        <span className="customer-chat-main__day-marker">Today</span>
                     </div>
 
-                    {messages.map((m) => (
-                        <div key={m.id} className={`customer-chat-bubble-wrap ${m.senderId === user.id ? 'customer-chat-bubble-wrap--mine' : 'customer-chat-bubble-wrap--theirs'}`}>
-                            {m.senderId !== user.id && (
-                                <div className="customer-chat-bubble-wrap__sender-row">
-                                    <div className="customer-chat-bubble-wrap__sender-avatar">{m.sender?.name?.charAt(0)}</div>
-                                    <span className="customer-chat-bubble-wrap__sender-name">{m.sender?.name}</span>
+                    {messages.map((m) => {
+                        const parsed = parseChatMessage(m.content);
+                        const isMine = m.senderId === user.id;
+                        const isMediaOnly = Boolean(parsed.kind !== 'text' && !parsed.text);
+
+                        return (
+                            <div key={m.id} className={`customer-chat-bubble-wrap ${isMine ? 'customer-chat-bubble-wrap--mine' : 'customer-chat-bubble-wrap--theirs'}`}>
+                                {!isMine && (
+                                    <div className="customer-chat-bubble-wrap__sender-row">
+                                        <div className="customer-chat-bubble-wrap__sender-avatar">{m.sender?.name?.charAt(0)}</div>
+                                        <span className="customer-chat-bubble-wrap__sender-name">{m.sender?.name}</span>
+                                    </div>
+                                )}
+
+                                <div className={`customer-chat-bubble ${isMine ? 'customer-chat-bubble--mine' : 'customer-chat-bubble--theirs'} ${isMediaOnly ? 'customer-chat-bubble--media-only' : ''}`}>
+                                    {parsed.kind === 'image' && parsed.dataUrl && (
+                                        <img
+                                            src={parsed.dataUrl}
+                                            alt="Chat upload"
+                                            className="customer-chat-bubble__image"
+                                            onClick={() => openImagePreview(parsed.dataUrl)}
+                                        />
+                                    )}
+                                    {parsed.kind === 'audio' && parsed.dataUrl && (
+                                        <audio controls src={parsed.dataUrl} className="customer-chat-bubble__audio" />
+                                    )}
+                                    {parsed.text || (parsed.kind === 'text' ? parsed.text : '')}
                                 </div>
-                            )}
 
-                            <div className={`customer-chat-bubble ${m.senderId === user.id ? 'customer-chat-bubble--mine' : 'customer-chat-bubble--theirs'}`}>
-                                {m.content}
+                                <div className="customer-chat-bubble__time">
+                                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
                             </div>
-
-                            <div className="customer-chat-bubble__time">
-                                {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 <div className="customer-chat-main__composer">
                     <div className="customer-chat-main__composer-inner">
+                        {pendingMedia && (
+                            <div className="customer-chat-main__pending-media">
+                                <div className="customer-chat-main__pending-media-top">
+                                    <span className="customer-chat-main__pending-media-label">
+                                        {pendingMedia.kind === 'image' ? 'Selected image' : 'Recorded voice note'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="customer-chat-main__pending-remove"
+                                        onClick={() => setPendingMedia(null)}
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </div>
+                                {pendingMedia.kind === 'image' ? (
+                                    <img
+                                        src={pendingMedia.dataUrl}
+                                        alt="Pending upload"
+                                        className="customer-chat-main__pending-image"
+                                    />
+                                ) : (
+                                    <audio controls src={pendingMedia.dataUrl} className="customer-chat-main__pending-audio" />
+                                )}
+                            </div>
+                        )}
                         <div className="customer-chat-main__input-wrap">
+                            <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageSelect} />
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="customer-chat-main__media-btn"
+                                disabled={!activeChat}
+                                title="Send image"
+                            >
+                                <ImagePlus size={18} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={toggleVoiceRecording}
+                                className={`customer-chat-main__media-btn ${isRecording ? 'customer-chat-main__media-btn--recording' : ''}`}
+                                disabled={!activeChat}
+                                title={isRecording ? 'Stop recording' : 'Record voice note'}
+                            >
+                                {isRecording ? <Square size={16} /> : <Mic size={18} />}
+                            </button>
                             <input
                                 className="customer-chat-main__input"
                                 placeholder={activeChatUser ? `Message ${activeChatUser.name}...` : 'Select a chat to message...'}
@@ -259,16 +403,38 @@ const CustomerChat = () => {
                                 onKeyDown={(e) => e.key === 'Enter' && sendMessageHandler()}
                             />
                             <button
-                                className={`customer-chat-main__send-btn ${input.trim() ? 'customer-chat-main__send-btn--active' : ''}`}
+                                className={`customer-chat-main__send-btn ${input.trim() || pendingMedia ? 'customer-chat-main__send-btn--active' : ''}`}
                                 disabled={activeChatUser?.role === 'ADMIN' && !supportWindow?.canMessage}
                                 onClick={sendMessageHandler}
+                                title="Send message"
                             >
-                                {'>'}
+                                <Send size={16} />
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
+
+            {previewImage && (
+                <div className="customer-chat-image-modal" onClick={() => setPreviewImage('')}>
+                    <div className="customer-chat-image-modal__panel" onClick={(event) => event.stopPropagation()}>
+                        <div className="customer-chat-image-modal__actions">
+                            <button type="button" className="customer-chat-image-modal__btn" onClick={() => setPreviewZoom((value) => Math.max(0.5, value - 0.25))}>-</button>
+                            <button type="button" className="customer-chat-image-modal__btn" onClick={() => setPreviewZoom(1)}>100%</button>
+                            <button type="button" className="customer-chat-image-modal__btn" onClick={() => setPreviewZoom((value) => Math.min(4, value + 0.25))}>+</button>
+                            <button type="button" className="customer-chat-image-modal__btn" onClick={() => setPreviewImage('')}><X size={16} /></button>
+                        </div>
+                        <div className="customer-chat-image-modal__viewport">
+                            <img
+                                src={previewImage}
+                                alt="Preview"
+                                className="customer-chat-image-modal__image"
+                                style={{ transform: `scale(${previewZoom})` }}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

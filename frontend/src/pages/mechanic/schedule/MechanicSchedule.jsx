@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CircleCheck, CirclePause, Power } from 'lucide-react';
 import api from '../../../api/axios';
 import './MechanicSchedule.css';
 
@@ -8,12 +9,18 @@ const MechanicSchedule = () => {
     const [jobs, setJobs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedDay, setSelectedDay] = useState(new Date().toDateString());
+    const [mechanicProfile, setMechanicProfile] = useState(null);
+    const [updatingAvailability, setUpdatingAvailability] = useState(false);
 
     useEffect(() => {
         const fetchJobs = async () => {
             try {
-                const res = await api.get('/bookings/mechanic');
-                setJobs(res.data);
+                const [jobsRes, profileRes] = await Promise.all([
+                    api.get('/bookings/mechanic'),
+                    api.get('/mechanics/profile')
+                ]);
+                setJobs(jobsRes.data);
+                setMechanicProfile(profileRes.data);
             } catch (error) {
                 console.error('Error fetching mechanic jobs:', error);
             } finally {
@@ -28,8 +35,20 @@ const MechanicSchedule = () => {
 
     const filteredJobs = jobs.filter(j => new Date(j.createdAt).toDateString() === selectedDay);
 
+    const handleAvailabilityToggle = async (nextStatus) => {
+        try {
+            setUpdatingAvailability(true);
+            const res = await api.put('/mechanics/profile/availability', { isActive: nextStatus });
+            setMechanicProfile(res.data.mechanic);
+        } catch (error) {
+            alert(error.response?.data?.error || 'Failed to update availability');
+        } finally {
+            setUpdatingAvailability(false);
+        }
+    };
+
     const stats = [
-        { label: 'Active', val: jobs.filter(j => j.status === 'In Progress').length.toString(), hi: true },
+        { label: 'Active Jobs', val: jobs.filter(j => j.status === 'In Progress').length.toString(), hi: true },
         { label: 'Completed', val: jobs.filter(j => j.status === 'Completed').length.toString() },
         { label: 'Pending', val: jobs.filter(j => j.status === 'Pending').length.toString() },
         { label: "Today's Revenue", val: `NRP ${filteredJobs.reduce((sum, j) => sum + (j.amount || 0), 0)}` },
@@ -79,6 +98,42 @@ const MechanicSchedule = () => {
     return (
         <div className="mechanic-schedule">
             <div className="mechanic-schedule__container">
+                <div className="mechanic-schedule__availability-card">
+                    <div className="mechanic-schedule__availability-copy">
+                        <div className="mechanic-schedule__availability-eyebrow">Availability Control</div>
+                        <h2 className="mechanic-schedule__availability-title">
+                            {mechanicProfile?.isActive === false ? 'You are currently unavailable' : 'You are currently active'}
+                        </h2>
+                        <p className="mechanic-schedule__availability-text">
+                            When you mark yourself unavailable, new booking slot assignment will not choose you until you switch back to active.
+                        </p>
+                    </div>
+
+                    <div className="mechanic-schedule__availability-actions">
+                        <div className={`mechanic-schedule__availability-badge ${mechanicProfile?.isActive === false ? 'mechanic-schedule__availability-badge--off' : 'mechanic-schedule__availability-badge--on'}`}>
+                            {mechanicProfile?.isActive === false ? <CirclePause size={16} /> : <CircleCheck size={16} />}
+                            <span>{mechanicProfile?.isActive === false ? 'Unavailable' : 'Active'}</span>
+                        </div>
+                        <div className="mechanic-schedule__availability-buttons">
+                            <button
+                                className={`mechanic-schedule__availability-btn ${mechanicProfile?.isActive !== false ? 'mechanic-schedule__availability-btn--selected' : ''}`}
+                                onClick={() => handleAvailabilityToggle(true)}
+                                disabled={updatingAvailability || mechanicProfile?.isActive !== false}
+                            >
+                                <Power size={16} />
+                                Go Active
+                            </button>
+                            <button
+                                className={`mechanic-schedule__availability-btn mechanic-schedule__availability-btn--muted ${mechanicProfile?.isActive === false ? 'mechanic-schedule__availability-btn--selected-off' : ''}`}
+                                onClick={() => handleAvailabilityToggle(false)}
+                                disabled={updatingAvailability || mechanicProfile?.isActive === false}
+                            >
+                                <CirclePause size={16} />
+                                Mark Unavailable
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 {/* Day Selector */}
                 <div className="mechanic-schedule__days">

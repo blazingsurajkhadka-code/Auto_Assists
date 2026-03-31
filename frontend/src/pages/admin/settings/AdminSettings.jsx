@@ -3,11 +3,7 @@ import api from '../../../api/axios';
 import './AdminSettings.css';
 
 const STORAGE_KEYS = {
-    garage: 'autoassist_admin_settings_garage',
-    hours: 'autoassist_admin_settings_hours',
-    billing: 'autoassist_admin_settings_billing',
-    notifications: 'autoassist_admin_notification_prefs',
-    security: 'autoassist_admin_settings_security'
+    notifications: 'autoassist_admin_notification_prefs'
 };
 
 const DEFAULT_GARAGE = {
@@ -53,26 +49,12 @@ const DEFAULT_SECURITY = {
     sessionTimeout: false
 };
 
-const getStoredJSON = (key, fallback) => {
-    if (typeof window === 'undefined') return fallback;
-    try {
-        const raw = window.localStorage.getItem(key);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return { ...fallback, ...parsed };
-    } catch {
-        return fallback;
-    }
-};
-
-const saveStoredJSON = (key, value) => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(key, JSON.stringify(value));
-};
-
 const AdminSettings = () => {
     const [activeTab, setActiveTab] = useState('garage');
     const [saveMessage, setSaveMessage] = useState('');
+    const [settingsData, setSettingsData] = useState(null);
+    const [loadingSettings, setLoadingSettings] = useState(true);
+    const [settingsError, setSettingsError] = useState('');
 
     const tabs = [
         { id: 'garage', label: 'Garage Info', icon: '🏪' },
@@ -88,10 +70,55 @@ const AdminSettings = () => {
         setTimeout(() => setSaveMessage(''), 2200);
     };
 
+    const loadSettings = async () => {
+        try {
+            setLoadingSettings(true);
+            setSettingsError('');
+            const response = await api.get('/settings');
+            setSettingsData(response.data || {});
+        } catch (error) {
+            setSettingsError(error?.response?.data?.error || 'Failed to load settings.');
+        } finally {
+            setLoadingSettings(false);
+        }
+    };
+
+    useEffect(() => {
+        loadSettings();
+    }, []);
+
+    const notificationPrefs = useMemo(
+        () => ({
+            ...DEFAULT_NOTIFICATION_PREFS,
+            ...(settingsData?.notificationPrefs?.admin || {})
+        }),
+        [settingsData]
+    );
+
+    const securityPrefs = useMemo(
+        () => ({
+            ...DEFAULT_SECURITY,
+            ...(settingsData?.notificationPrefs?.security || {})
+        }),
+        [settingsData]
+    );
+
+    if (loadingSettings) {
+        return (
+            <div className="admin-settings">
+                <div className="admin-settings__content">
+                    <div className="admin-settings__content-inner">
+                        <div className="admin-settings__table-empty">Loading settings...</div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="admin-settings">
             <div className="admin-settings__sidebar">
-                {tabs.map(tab => (
+                {tabs.map((tab) => (
                     <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
@@ -106,25 +133,59 @@ const AdminSettings = () => {
             <div className="admin-settings__content">
                 <div className="admin-settings__content-inner">
                     {saveMessage && <div className="admin-settings__save-msg">{saveMessage}</div>}
-                    {activeTab === 'garage' && <GarageSettings onSaved={showSaved} />}
-                    {activeTab === 'hours' && <HoursSettings onSaved={showSaved} />}
-                    {activeTab === 'billing' && <BillingSettings onSaved={showSaved} />}
-                    {activeTab === 'notifs' && <NotificationSettings onSaved={showSaved} />}
+                    {settingsError && <div className="admin-settings__error-msg">{settingsError}</div>}
+
+                    {activeTab === 'garage' && (
+                        <GarageSettings settingsData={settingsData} refreshSettings={loadSettings} onSaved={showSaved} />
+                    )}
+                    {activeTab === 'hours' && (
+                        <HoursSettings settingsData={settingsData} refreshSettings={loadSettings} onSaved={showSaved} />
+                    )}
+                    {activeTab === 'billing' && (
+                        <BillingSettings settingsData={settingsData} refreshSettings={loadSettings} onSaved={showSaved} />
+                    )}
+                    {activeTab === 'notifs' && (
+                        <NotificationSettings prefsFromApi={notificationPrefs} refreshSettings={loadSettings} onSaved={showSaved} />
+                    )}
                     {activeTab === 'users' && <UserRolesSettings onSaved={showSaved} />}
-                    {activeTab === 'security' && <SecuritySettings onSaved={showSaved} />}
+                    {activeTab === 'security' && (
+                        <SecuritySettings securityFromApi={securityPrefs} refreshSettings={loadSettings} onSaved={showSaved} />
+                    )}
                 </div>
             </div>
         </div>
     );
 };
 
-const GarageSettings = ({ onSaved }) => {
-    const [form, setForm] = useState(() => getStoredJSON(STORAGE_KEYS.garage, DEFAULT_GARAGE));
+const GarageSettings = ({ settingsData, refreshSettings, onSaved }) => {
+    const [form, setForm] = useState(DEFAULT_GARAGE);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        setForm({
+            ...DEFAULT_GARAGE,
+            garageName: settingsData?.garageName ?? DEFAULT_GARAGE.garageName,
+            phone: settingsData?.phone ?? DEFAULT_GARAGE.phone,
+            email: settingsData?.email ?? DEFAULT_GARAGE.email,
+            address: settingsData?.address ?? DEFAULT_GARAGE.address,
+            taxId: settingsData?.taxId ?? DEFAULT_GARAGE.taxId,
+            currency: settingsData?.currency ?? DEFAULT_GARAGE.currency
+        });
+    }, [settingsData]);
 
     const handleChange = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
-    const handleSave = () => {
-        saveStoredJSON(STORAGE_KEYS.garage, form);
-        onSaved('Garage settings saved');
+
+    const handleSave = async () => {
+        try {
+            setSaving(true);
+            await api.put('/settings', form);
+            await refreshSettings();
+            onSaved('Garage settings saved');
+        } catch (error) {
+            onSaved(error?.response?.data?.error || 'Failed to save garage settings');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -152,18 +213,42 @@ const GarageSettings = ({ onSaved }) => {
                     />
                 </div>
             </div>
-            <button type="button" className="admin-settings__primary-btn" onClick={handleSave}>Save Changes</button>
+            <button type="button" className="admin-settings__primary-btn" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
+            </button>
         </div>
     );
 };
 
-const HoursSettings = ({ onSaved }) => {
-    const [form, setForm] = useState(() => getStoredJSON(STORAGE_KEYS.hours, DEFAULT_HOURS));
+const HoursSettings = ({ settingsData, refreshSettings, onSaved }) => {
+    const [form, setForm] = useState(DEFAULT_HOURS);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        setForm({
+            ...DEFAULT_HOURS,
+            monFriOpen: settingsData?.monFriOpen ?? DEFAULT_HOURS.monFriOpen,
+            monFriClose: settingsData?.monFriClose ?? DEFAULT_HOURS.monFriClose,
+            satOpen: settingsData?.satOpen ?? DEFAULT_HOURS.satOpen,
+            satClose: settingsData?.satClose ?? DEFAULT_HOURS.satClose,
+            sundayOpen: settingsData?.sundayOpen ?? DEFAULT_HOURS.sundayOpen,
+            publicHolidayClosures: settingsData?.publicHolidayClosures ?? DEFAULT_HOURS.publicHolidayClosures
+        });
+    }, [settingsData]);
 
     const handleChange = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
-    const handleSave = () => {
-        saveStoredJSON(STORAGE_KEYS.hours, form);
-        onSaved('Operating hours saved');
+
+    const handleSave = async () => {
+        try {
+            setSaving(true);
+            await api.put('/settings', form);
+            await refreshSettings();
+            onSaved('Operating hours saved');
+        } catch (error) {
+            onSaved(error?.response?.data?.error || 'Failed to save operating hours');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -186,35 +271,46 @@ const HoursSettings = ({ onSaved }) => {
                     <ToggleRow title="Public Holiday Closures" detail="Auto-block bookings on public holidays" checked={form.publicHolidayClosures} onChange={(value) => handleChange('publicHolidayClosures', value)} />
                 </div>
             </div>
-            <button type="button" className="admin-settings__primary-btn" onClick={handleSave}>Save Hours</button>
+            <button type="button" className="admin-settings__primary-btn" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Save Hours'}
+            </button>
         </div>
     );
 };
 
-
-const BillingSettings = ({ onSaved }) => {
-    const [form, setForm] = useState(() => getStoredJSON(STORAGE_KEYS.billing, DEFAULT_BILLING));
+const BillingSettings = ({ settingsData, refreshSettings, onSaved }) => {
+    const [form, setForm] = useState(DEFAULT_BILLING);
     const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        setForm({
+            ...DEFAULT_BILLING,
+            taxRate: String(settingsData?.taxRate ?? DEFAULT_BILLING.taxRate),
+            invoicePrefix: settingsData?.invoicePrefix ?? DEFAULT_BILLING.invoicePrefix,
+            paymentTerms: settingsData?.paymentTerms ?? DEFAULT_BILLING.paymentTerms,
+            autoSendInvoices: settingsData?.autoSendInvoices ?? DEFAULT_BILLING.autoSendInvoices,
+            acceptOnlinePayments: settingsData?.acceptOnlinePayments ?? DEFAULT_BILLING.acceptOnlinePayments,
+            loyaltyDiscounts: settingsData?.loyaltyDiscounts ?? DEFAULT_BILLING.loyaltyDiscounts
+        });
+    }, [settingsData]);
 
     const handleChange = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
-
     const handleSave = async () => {
-        setSaving(true);
         try {
-            const payload = {
+            setSaving(true);
+            await api.put('/settings', {
                 taxRate: parseFloat(form.taxRate),
                 invoicePrefix: form.invoicePrefix,
                 paymentTerms: form.paymentTerms,
                 autoSendInvoices: !!form.autoSendInvoices,
                 acceptOnlinePayments: !!form.acceptOnlinePayments,
                 loyaltyDiscounts: !!form.loyaltyDiscounts
-            };
-            await api.put('/settings', payload);
-            saveStoredJSON(STORAGE_KEYS.billing, form);
+            });
+            await refreshSettings();
             onSaved('Billing settings saved');
-        } catch (err) {
-            onSaved('Failed to save billing settings');
+        } catch (error) {
+            onSaved(error?.response?.data?.error || 'Failed to save billing settings');
         } finally {
             setSaving(false);
         }
@@ -239,8 +335,8 @@ const BillingSettings = ({ onSaved }) => {
                 />
                 <div className="admin-settings__toggle-wrap">
                     <ToggleRow title="Auto-send invoices" detail="Email invoice to customer after job completion" checked={form.autoSendInvoices} onChange={(value) => handleChange('autoSendInvoices', value)} />
-                    <ToggleRow title="Accept online payments" detail="Enable Stripe payment link on invoices" checked={form.acceptOnlinePayments} onChange={(value) => handleChange('acceptOnlinePayments', value)} />
-                    <ToggleRow title="Loyalty discounts" detail="10% off for customers with 5+ visits" checked={form.loyaltyDiscounts} onChange={(value) => handleChange('loyaltyDiscounts', value)} />
+                    <ToggleRow title="Accept online payments" detail="Enable payment links on invoices" checked={form.acceptOnlinePayments} onChange={(value) => handleChange('acceptOnlinePayments', value)} />
+                    <ToggleRow title="Loyalty discounts" detail="Discount for repeat customers" checked={form.loyaltyDiscounts} onChange={(value) => handleChange('loyaltyDiscounts', value)} />
                 </div>
             </div>
             <button type="button" className="admin-settings__primary-btn" onClick={handleSave} disabled={saving}>
@@ -250,13 +346,39 @@ const BillingSettings = ({ onSaved }) => {
     );
 };
 
-const NotificationSettings = ({ onSaved }) => {
-    const [prefs, setPrefs] = useState(() => getStoredJSON(STORAGE_KEYS.notifications, DEFAULT_NOTIFICATION_PREFS));
+const NotificationSettings = ({ prefsFromApi, refreshSettings, onSaved }) => {
+    const [prefs, setPrefs] = useState(DEFAULT_NOTIFICATION_PREFS);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        setPrefs({ ...DEFAULT_NOTIFICATION_PREFS, ...prefsFromApi });
+    }, [prefsFromApi]);
 
     const setToggle = (name, value) => setPrefs((prev) => ({ ...prev, [name]: value }));
-    const handleSave = () => {
-        saveStoredJSON(STORAGE_KEYS.notifications, prefs);
-        onSaved('Notification preferences saved');
+
+    const handleSave = async () => {
+        try {
+            setSaving(true);
+            const currentSettings = await api.get('/settings');
+            const existingPrefs = currentSettings.data?.notificationPrefs || {};
+            await api.put('/settings', {
+                notificationPrefs: {
+                    ...existingPrefs,
+                    admin: prefs
+                }
+            });
+
+            if (typeof window !== 'undefined') {
+                window.localStorage.setItem(STORAGE_KEYS.notifications, JSON.stringify(prefs));
+            }
+
+            await refreshSettings();
+            onSaved('Notification preferences saved');
+        } catch (error) {
+            onSaved(error?.response?.data?.error || 'Failed to save notification preferences');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -266,13 +388,15 @@ const NotificationSettings = ({ onSaved }) => {
                 <p className="admin-settings__subtitle">Choose what alerts reach you and your team.</p>
             </div>
             <div className="admin-settings__divider-list">
-                <ToggleRow title="New Booking Alerts" detail="Email + push when a new appointment is made" checked={prefs.newBookingAlerts} onChange={(value) => setToggle('newBookingAlerts', value)} noBorder />
-                <ToggleRow title="Cancellation Alerts" detail="Notify when customer cancels" checked={prefs.cancellationAlerts} onChange={(value) => setToggle('cancellationAlerts', value)} noBorder />
+                <ToggleRow title="New Booking Alerts" detail="Notify when a new appointment is made" checked={prefs.newBookingAlerts} onChange={(value) => setToggle('newBookingAlerts', value)} noBorder />
+                <ToggleRow title="Cancellation Alerts" detail="Notify when a customer cancels" checked={prefs.cancellationAlerts} onChange={(value) => setToggle('cancellationAlerts', value)} noBorder />
                 <ToggleRow title="Low Stock Alerts" detail="Alert when parts drop below threshold" checked={prefs.lowStockAlerts} onChange={(value) => setToggle('lowStockAlerts', value)} noBorder />
                 <ToggleRow title="Payment Confirmations" detail="Notify on every successful payment" checked={prefs.paymentConfirmations} onChange={(value) => setToggle('paymentConfirmations', value)} noBorder />
-                <ToggleRow title="Daily Digest" detail="End-of-day summary email" checked={prefs.dailyDigest} onChange={(value) => setToggle('dailyDigest', value)} noBorder />
+                <ToggleRow title="Daily Digest" detail="End-of-day summary notification" checked={prefs.dailyDigest} onChange={(value) => setToggle('dailyDigest', value)} noBorder />
             </div>
-            <button type="button" className="admin-settings__primary-btn" onClick={handleSave}>Save Preferences</button>
+            <button type="button" className="admin-settings__primary-btn" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Save Preferences'}
+            </button>
         </div>
     );
 };
@@ -327,11 +451,9 @@ const UserRolesSettings = ({ onSaved }) => {
             setSavingRole(true);
             setUsersError('');
 
-            const res = await api.put(`/auth/users/${editingUserId}/role`, {
-                role: roleDraft
-            });
-
+            const res = await api.put(`/auth/users/${editingUserId}/role`, { role: roleDraft });
             const updatedUser = res.data;
+
             setUsers((prev) =>
                 prev.map((user) => (user.id === editingUserId ? { ...user, ...updatedUser } : user))
             );
@@ -366,60 +488,50 @@ const UserRolesSettings = ({ onSaved }) => {
                     </thead>
                     <tbody>
                         {loadingUsers ? (
-                            <>
-                                <tr>
-                                    <td colSpan="4" className="admin-settings__table-empty">Loading users...</td>
-                                </tr>
-                            </>
+                            <tr><td colSpan="4" className="admin-settings__table-empty">Loading users...</td></tr>
                         ) : users.length === 0 ? (
-                            <>
-                                <tr>
-                                    <td colSpan="4" className="admin-settings__table-empty">No users found.</td>
-                                </tr>
-                            </>
+                            <tr><td colSpan="4" className="admin-settings__table-empty">No users found.</td></tr>
                         ) : (
-                            <>
-                                {users.map((user) => {
-                                    const isEditing = editingUserId === user.id;
-                                    return (
-                                        <tr className="admin-settings__user-row" key={user.id}>
-                                            <td>
-                                                <div className="admin-settings__user-name">{user.name || user.email || `User #${user.id}`}</div>
-                                            </td>
-                                            <td>
-                                                {isEditing ? (
-                                                    <select className="admin-settings__role-select" value={roleDraft} onChange={(e) => setRoleDraft(e.target.value)}>
-                                                        <option value="MECHANIC">Mechanic</option>
-                                                        <option value="USER">Customer</option>
-                                                    </select>
-                                                ) : (
-                                                    <span className={`admin-settings__role-badge ${roleColor(user.role) === 'orange' ? 'admin-settings__role-badge--orange' : 'admin-settings__role-badge--blue'}`}>
-                                                        {roleLabel(user.role)}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <span className="admin-settings__status">
-                                                    <span className="admin-settings__status-dot"></span>
-                                                    Active
+                            users.map((user) => {
+                                const isEditing = editingUserId === user.id;
+                                return (
+                                    <tr className="admin-settings__user-row" key={user.id}>
+                                        <td>
+                                            <div className="admin-settings__user-name">{user.name || user.email || `User #${user.id}`}</div>
+                                        </td>
+                                        <td>
+                                            {isEditing ? (
+                                                <select className="admin-settings__role-select" value={roleDraft} onChange={(event) => setRoleDraft(event.target.value)}>
+                                                    <option value="MECHANIC">Mechanic</option>
+                                                    <option value="USER">Customer</option>
+                                                </select>
+                                            ) : (
+                                                <span className={`admin-settings__role-badge ${roleColor(user.role) === 'orange' ? 'admin-settings__role-badge--orange' : 'admin-settings__role-badge--blue'}`}>
+                                                    {roleLabel(user.role)}
                                                 </span>
-                                            </td>
-                                            <td className="admin-settings__actions-cell">
-                                                {isEditing ? (
-                                                    <div className="admin-settings__row-actions">
-                                                        <button type="button" className="admin-settings__edit-btn" onClick={saveRole} disabled={savingRole}>
-                                                            {savingRole ? 'Saving...' : 'Save'}
-                                                        </button>
-                                                        <button type="button" className="admin-settings__edit-btn" onClick={cancelEdit} disabled={savingRole}>Cancel</button>
-                                                    </div>
-                                                ) : (
-                                                    <button type="button" className="admin-settings__edit-btn" onClick={() => startEdit(user)}>Edit</button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </>
+                                            )}
+                                        </td>
+                                        <td>
+                                            <span className="admin-settings__status">
+                                                <span className="admin-settings__status-dot"></span>
+                                                Active
+                                            </span>
+                                        </td>
+                                        <td className="admin-settings__actions-cell">
+                                            {isEditing ? (
+                                                <div className="admin-settings__row-actions">
+                                                    <button type="button" className="admin-settings__edit-btn" onClick={saveRole} disabled={savingRole}>
+                                                        {savingRole ? 'Saving...' : 'Save'}
+                                                    </button>
+                                                    <button type="button" className="admin-settings__edit-btn" onClick={cancelEdit} disabled={savingRole}>Cancel</button>
+                                                </div>
+                                            ) : (
+                                                <button type="button" className="admin-settings__edit-btn" onClick={() => startEdit(user)}>Edit</button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                );
+                            })
                         )}
                     </tbody>
                 </table>
@@ -436,31 +548,72 @@ const UserRolesSettings = ({ onSaved }) => {
     );
 };
 
-const SecuritySettings = ({ onSaved }) => {
-    const stored = useMemo(() => getStoredJSON(STORAGE_KEYS.security, DEFAULT_SECURITY), []);
-    const [form, setForm] = useState(stored);
+const SecuritySettings = ({ securityFromApi, refreshSettings, onSaved }) => {
+    const [form, setForm] = useState(DEFAULT_SECURITY);
+    const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        setForm((prev) => ({
+            ...prev,
+            currentPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+            twoFactorAuth: securityFromApi?.twoFactorAuth ?? DEFAULT_SECURITY.twoFactorAuth,
+            sessionTimeout: securityFromApi?.sessionTimeout ?? DEFAULT_SECURITY.sessionTimeout
+        }));
+    }, [securityFromApi]);
 
     const handleChange = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
-    const handleSave = () => {
+    const handleSave = async () => {
         setError('');
-        if (form.newPassword && form.newPassword.length < 8) {
-            setError('New password must be at least 8 characters.');
-            return;
-        }
-        if (form.newPassword !== form.confirmPassword) {
-            setError('New password and confirm password do not match.');
-            return;
+
+        if (form.newPassword || form.confirmPassword || form.currentPassword) {
+            if (!form.currentPassword) {
+                setError('Current password is required to change password.');
+                return;
+            }
+            if (form.newPassword.length < 8) {
+                setError('New password must be at least 8 characters.');
+                return;
+            }
+            if (form.newPassword !== form.confirmPassword) {
+                setError('New password and confirm password do not match.');
+                return;
+            }
         }
 
-        saveStoredJSON(STORAGE_KEYS.security, {
-            twoFactorAuth: form.twoFactorAuth,
-            sessionTimeout: form.sessionTimeout
-        });
+        try {
+            setSaving(true);
 
-        setForm((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
-        onSaved('Security settings updated');
+            if (form.newPassword) {
+                await api.post('/auth/change-password', {
+                    currentPassword: form.currentPassword,
+                    newPassword: form.newPassword
+                });
+            }
+
+            const currentSettings = await api.get('/settings');
+            const existingPrefs = currentSettings.data?.notificationPrefs || {};
+            await api.put('/settings', {
+                notificationPrefs: {
+                    ...existingPrefs,
+                    security: {
+                        twoFactorAuth: !!form.twoFactorAuth,
+                        sessionTimeout: !!form.sessionTimeout
+                    }
+                }
+            });
+
+            await refreshSettings();
+            setForm((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
+            onSaved('Security settings updated');
+        } catch (error) {
+            setError(error?.response?.data?.error || 'Failed to update security settings.');
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
@@ -479,7 +632,9 @@ const SecuritySettings = ({ onSaved }) => {
                     <ToggleRow title="Session Timeout" detail="Auto log out after 30 minutes of inactivity" checked={form.sessionTimeout} onChange={(value) => handleChange('sessionTimeout', value)} />
                 </div>
             </div>
-            <button type="button" className="admin-settings__primary-btn" onClick={handleSave}>Update Security</button>
+            <button type="button" className="admin-settings__primary-btn" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Update Security'}
+            </button>
         </div>
     );
 };
@@ -491,9 +646,9 @@ const FormGroup = ({ label, name, type = 'text', value, placeholder, isMono, opt
             <select
                 className="admin-settings__input admin-settings__input--select"
                 value={value}
-                onChange={(e) => onChange(name, e.target.value)}
+                onChange={(event) => onChange(name, event.target.value)}
             >
-                {options.map(opt => <option key={opt}>{opt}</option>)}
+                {options.map((option) => <option key={option}>{option}</option>)}
             </select>
         ) : (
             <input
@@ -501,7 +656,7 @@ const FormGroup = ({ label, name, type = 'text', value, placeholder, isMono, opt
                 value={value}
                 placeholder={placeholder}
                 className={`admin-settings__input ${isMono ? 'admin-settings__input--mono' : ''}`}
-                onChange={(e) => onChange(name, e.target.value)}
+                onChange={(event) => onChange(name, event.target.value)}
             />
         )}
     </div>
@@ -524,5 +679,3 @@ const ToggleRow = ({ title, detail, checked, onChange, noBorder }) => (
 );
 
 export default AdminSettings;
-
-

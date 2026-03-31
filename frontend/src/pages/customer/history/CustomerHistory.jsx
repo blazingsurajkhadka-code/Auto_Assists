@@ -83,6 +83,65 @@ const CustomerHistory = () => {
         setIsDetailsModalOpen(true);
     };
 
+    const downloadHistoryPdf = () => {
+        const printWindow = window.open('', '_blank', 'width=980,height=760');
+        if (!printWindow) return;
+
+        const rowsMarkup = bookings.map((booking) => `
+            <tr>
+                <td style="padding: 12px 8px; border-bottom: 1px solid #e5e7eb;">${booking.vehicle?.make || ''} ${booking.vehicle?.model || ''}</td>
+                <td style="padding: 12px 8px; border-bottom: 1px solid #e5e7eb;">${booking.service || '-'}</td>
+                <td style="padding: 12px 8px; border-bottom: 1px solid #e5e7eb;">${booking.status || '-'}</td>
+                <td style="padding: 12px 8px; border-bottom: 1px solid #e5e7eb;">${new Date(booking.createdAt).toLocaleDateString()}</td>
+                <td style="padding: 12px 8px; border-bottom: 1px solid #e5e7eb; text-align: right;">Rs. ${calculateTotal(booking).toLocaleString()}</td>
+            </tr>
+        `).join('');
+
+        printWindow.document.write(`<!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8" />
+            <title>Auto Assist Service History</title>
+            <style>
+                body { font-family: Arial, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; }
+                .sheet { max-width: 980px; margin: 0 auto; background: white; border-radius: 16px; padding: 32px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }
+                .brand { font-size: 28px; font-weight: 900; color: #ea580c; }
+                .sub { margin-top: 4px; color: #64748b; font-size: 14px; }
+                .title { margin: 24px 0 6px; font-size: 22px; font-weight: 800; }
+                .meta { color: #64748b; font-size: 13px; margin-bottom: 24px; }
+                table { width: 100%; border-collapse: collapse; }
+                th { text-align: left; padding: 10px 8px; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid #cbd5e1; }
+                .footer { margin-top: 20px; text-align: right; font-size: 16px; font-weight: 700; color: #ea580c; }
+                @media print { body { background: white; padding: 0; } .sheet { box-shadow: none; border-radius: 0; } }
+            </style>
+        </head>
+        <body>
+            <div class="sheet">
+                <div class="brand">Auto Assist</div>
+                <div class="sub">Customer Service History Export</div>
+                <div class="title">Service History</div>
+                <div class="meta">Generated on ${new Date().toLocaleString()}</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Vehicle</th>
+                            <th>Service</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th style="text-align:right;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsMarkup}</tbody>
+                </table>
+                <div class="footer">Total: Rs. ${bookings.reduce((sum, booking) => sum + calculateTotal(booking), 0).toLocaleString()}</div>
+            </div>
+        </body>
+        </html>`);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    };
+
     if (loading) {
         return (
             <div className="customer-history-loading">
@@ -100,7 +159,7 @@ const CustomerHistory = () => {
                 </div>
                 <div className="customer-history-toolbar">
                     <button className="customer-history-chip is-active">ALL JOBS</button>
-                    <button className="customer-history-chip is-muted">DOWNLOAD PDF (SOON)</button>
+                    <button className="customer-history-chip is-muted" onClick={downloadHistoryPdf}>DOWNLOAD PDF</button>
                 </div>
 
                 {bookings.length === 0 ? (

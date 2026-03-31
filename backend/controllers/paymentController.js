@@ -1,6 +1,7 @@
 const axios = require('axios');
 const prisma = require('../config/db');
-const { sendPaymentReceivedEmail } = require('../utils/emailUtil');
+const { sendPaymentReceivedEmail, buildServiceInvoiceMarkup, buildPartsInvoiceMarkup } = require('../utils/emailUtil');
+const { generateServiceInvoicePdf, generatePartsInvoicePdf } = require('../utils/invoicePdfUtil');
 const { getIO } = require('../utils/socket');
 
 const emitPaymentNotifications = ({ userId, mode, amount, pidx, appointmentId }) => {
@@ -258,10 +259,14 @@ const verifyKhaltiPayment = async (req, res) => {
                             }
                         });
 
+                        const lineTotal = (part.price || 0) * row.quantity;
+
                         updatedItems.push({
                             partId: part.id,
                             name: part.name,
                             quantity: row.quantity,
+                            unitPrice: part.price || 0,
+                            lineTotal,
                             stockAfter: newStock
                         });
                     }
@@ -288,13 +293,28 @@ const verifyKhaltiPayment = async (req, res) => {
                 });
 
                 if (paidUser?.email) {
+                    const partsInvoiceData = {
+                        reference: response.data.transaction_id || pidx,
+                        invoiceNumber: `PARTS-${pending.userId}-${String(pidx).slice(0, 8)}`,
+                        items: stockResult,
+                        totalAmount: Number(response.data.total_amount || 0) / 100,
+                        generatedAt: new Date().toLocaleString()
+                    };
+                    const partsPdfBuffer = await generatePartsInvoicePdf(partsInvoiceData);
                     await sendPaymentReceivedEmail(
                         paidUser.email,
                         paidUser.name || 'Customer',
                         {
                             mode: 'parts',
                             amount: Number(response.data.total_amount || 0) / 100,
-                            pidx
+                            pidx,
+                            reference: response.data.transaction_id || pidx,
+                            invoiceMarkup: buildPartsInvoiceMarkup(partsInvoiceData),
+                            attachments: [{
+                                filename: `${partsInvoiceData.invoiceNumber}.pdf`,
+                                content: partsPdfBuffer,
+                                contentType: 'application/pdf'
+                            }]
                         }
                     );
                 }
@@ -318,19 +338,35 @@ const verifyKhaltiPayment = async (req, res) => {
             });
         }
 
-        if (response.data.status === 'Completed') {
-            if (!appointmentId) {
-                return res.status(400).json({ error: 'Missing appointmentId' });
-            }
+            if (response.data.status === 'Completed') {
+                if (!appointmentId) {
+                    return res.status(400).json({ error: 'Missing appointmentId' });
+                }
 
             const updatedAppointment = await prisma.appointment.update({
                 where: { id: parseInt(appointmentId) },
                 data: { isPaid: true },
-                include: { user: true }
+                include: {
+                    user: true,
+                    vehicle: true,
+                    parts: { include: { part: true } },
+                    invoice: true
+                }
             });
             
             if (updatedAppointment?.user?.email) {
                 try {
+                    const serviceInvoice = updatedAppointment.invoice || {};
+                    const vehicleName = [updatedAppointment.vehicle?.make, updatedAppointment.vehicle?.model].filter(Boolean).join(' ');
+                    const serviceInvoiceData = {
+                        ...serviceInvoice,
+                        parts: updatedAppointment.parts || [],
+                        vehicleName,
+                        serviceName: updatedAppointment.service,
+                        totalAmount: serviceInvoice.totalAmount || Number(response.data.total_amount || 0) / 100,
+                        generatedAt: new Date().toLocaleString()
+                    };
+                    const servicePdfBuffer = await generateServiceInvoicePdf(serviceInvoiceData);
                     await sendPaymentReceivedEmail(
                         updatedAppointment.user.email,
                         updatedAppointment.user.name || 'Customer',
@@ -338,7 +374,13 @@ const verifyKhaltiPayment = async (req, res) => {
                             mode: 'appointment',
                             amount: Number(response.data.total_amount || 0) / 100,
                             pidx,
-                            reference: response.data.transaction_id || pidx
+                            reference: response.data.transaction_id || pidx,
+                            invoiceMarkup: buildServiceInvoiceMarkup(serviceInvoiceData),
+                            attachments: [{
+                                filename: `${serviceInvoiceData.invoiceNumber || `INV-${updatedAppointment.id}`}.pdf`,
+                                content: servicePdfBuffer,
+                                contentType: 'application/pdf'
+                            }]
                         }
                     );
                 } catch (emailError) {
@@ -368,7 +410,7 @@ const getAdminPaymentNotifications = async (req, res) => {
     try {
         const since = new Date(Date.now() - (24 * 60 * 60 * 1000));
 
-        const [recentPaidAppointments, recentPartsPayments] = await Promise.all([
+        const [recentPaidAppointments, recentPartsPayments, paidAppointments, completedPartsPayments] = await Promise.all([
             prisma.appointment.count({
                 where: {
                     isPaid: true,
@@ -380,13 +422,54 @@ const getAdminPaymentNotifications = async (req, res) => {
                     status: 'COMPLETED',
                     updatedAt: { gte: since }
                 }
+            }),
+            prisma.appointment.findMany({
+                where: {
+                    isPaid: true,
+                    updatedAt: { gte: since }
+                },
+                include: {
+                    user: { select: { id: true, name: true } },
+                    vehicle: { select: { make: true, model: true, plate: true } },
+                    invoice: { select: { totalAmount: true } }
+                },
+                orderBy: { updatedAt: 'desc' },
+                take: 10
+            }),
+            prisma.pendingPartPayment.findMany({
+                where: {
+                    status: 'COMPLETED',
+                    updatedAt: { gte: since }
+                },
+                orderBy: { updatedAt: 'desc' },
+                take: 10
             })
         ]);
+
+        const paymentItems = [
+            ...paidAppointments.map((appointment) => ({
+                id: `payment-appointment-${appointment.id}-${appointment.updatedAt.toISOString()}`,
+                type: 'service',
+                title: 'Service payment received',
+                message: `${appointment.user?.name || 'Customer'} paid NPR ${(appointment.invoice?.totalAmount || appointment.amount || 0).toFixed(2)} for ${appointment.service}.`,
+                createdAt: appointment.updatedAt
+            })),
+            ...completedPartsPayments.map((payment) => ({
+                id: `payment-parts-${payment.id}-${payment.updatedAt.toISOString()}`,
+                type: 'parts',
+                title: 'Parts payment received',
+                message: `Customer #${payment.userId} completed a parts payment of NPR ${(Number(payment.expectedAmount || 0) / 100).toFixed(2)}.`,
+                createdAt: payment.updatedAt
+            }))
+        ]
+            .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
+            .slice(0, 12);
 
         res.json({
             recentPaidAppointments,
             recentPartsPayments,
-            totalRecentPayments: recentPaidAppointments + recentPartsPayments
+            totalRecentPayments: recentPaidAppointments + recentPartsPayments,
+            items: paymentItems
         });
     } catch (error) {
         res.status(500).json({ error: error.message || 'Failed to load payment notifications' });

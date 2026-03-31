@@ -104,7 +104,6 @@
 }
 
 .admin-customers__delete-btn {
-	margin-left: auto;
 	border: 1px solid #e2e8f0;
 	background: #fff;
 	color: #64748b;
@@ -126,6 +125,22 @@
 	cursor: not-allowed;
 }
 
+.admin-customers__edit-btn {
+	border: 1px solid #f06a00;
+	background: #fff7ed;
+	color: #c2410c;
+	border-radius: 6px;
+	padding: 0.25rem 0.55rem;
+	font-size: 11px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: all 180ms ease;
+}
+
+.admin-customers__edit-btn:hover {
+	background: #ffedd5;
+}
+
 .admin-customers__modal-overlay {
 	position: fixed;
 	inset: 0;
@@ -145,6 +160,10 @@
 	border-radius: 12px;
 	box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
 	padding: 1rem;
+}
+
+.admin-customers__modal--wide {
+	max-width: 520px;
 }
 
 .admin-customers__modal-title {
@@ -242,6 +261,12 @@
 	text-overflow: ellipsis;
 }
 
+.admin-customers__phone {
+	margin-top: 2px;
+	color: #94a3b8;
+	font-size: 11px;
+}
+
 .admin-customers__metrics {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -282,6 +307,65 @@
 	gap: 0.375rem;
 }
 
+.admin-customers__card-actions {
+	margin-top: 0.875rem;
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+.admin-customers__form-grid {
+	margin-top: 1rem;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.85rem;
+}
+
+.admin-customers__field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.admin-customers__field--full {
+	grid-column: 1 / -1;
+}
+
+.admin-customers__field-label {
+	color: #475569;
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.admin-customers__field-input {
+	width: 100%;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background: #fff;
+	color: #0f172a;
+	font-size: 13px;
+	padding: 0.65rem 0.8rem;
+	outline: none;
+}
+
+.admin-customers__field-input:focus {
+	border-color: #f06a00;
+}
+
+.admin-customers__delete-error--compact {
+	margin-top: 0.85rem;
+}
+
+.admin-customers__modal-btn--primary {
+	border: 1px solid #f06a00;
+	background: #f06a00;
+	color: #fff;
+}
+
+.admin-customers__modal-btn--primary:hover:not(:disabled) {
+	filter: brightness(0.97);
+}
+
 .admin-customers__tag {
 	border: 1px solid #e2e8f0;
 	border-radius: 4px;
@@ -317,6 +401,12 @@
 @media (min-width: 640px) {
 	.admin-customers__grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 640px) {
+	.admin-customers__form-grid {
+		grid-template-columns: repeat(1, minmax(0, 1fr));
 	}
 }
 

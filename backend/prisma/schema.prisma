@@ -116,7 +116,7 @@ model Invoice {
 
 model Message {
   id            Int          @id @default(autoincrement())
-  content       String       @db.Text
+  content       String       @db.LongText
   senderId      Int
   sender        User         @relation("SentMessages", fields: [senderId], references: [id])
   receiverId    Int

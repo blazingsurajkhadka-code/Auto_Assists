@@ -109,6 +109,9 @@ const AdminAppointments = () => {
         All: appointments.length,
         'In Progress': appointments.filter(a => a.status === 'In Progress').length,
         Pending: appointments.filter(a => a.status === 'Pending').length,
+        'Estimate Pending Approval': appointments.filter(a => a.status === 'Estimate Pending Approval').length,
+        'Estimate Approved': appointments.filter(a => a.status === 'Estimate Approved').length,
+        'Estimate Rejected': appointments.filter(a => a.status === 'Estimate Rejected').length,
         Completed: appointments.filter(a => a.status === 'Completed').length,
         Cancelled: appointments.filter(a => a.status === 'Cancelled').length,
     };
@@ -117,6 +120,9 @@ const AdminAppointments = () => {
         { label: 'All', count: counts.All },
         { label: 'In Progress', count: counts['In Progress'] },
         { label: 'Pending', count: counts.Pending },
+        { label: 'Estimate Pending Approval', count: counts['Estimate Pending Approval'] },
+        { label: 'Estimate Approved', count: counts['Estimate Approved'] },
+        { label: 'Estimate Rejected', count: counts['Estimate Rejected'] },
         { label: 'Completed', count: counts.Completed },
         { label: 'Cancelled', count: counts.Cancelled },
     ];
@@ -190,7 +196,21 @@ const AdminAppointments = () => {
                                         mechI={getInitials(app.mechanic?.name)}
                                         time={app.time}
                                         status={app.status}
-                                        sColor={app.status === 'Completed' ? 'green' : app.status === 'In Progress' ? 'orange' : app.status === 'Pending' ? 'blue' : 'red'}
+                                        sColor={
+                                            app.status === 'Completed'
+                                                ? 'green'
+                                                : app.status === 'In Progress'
+                                                    ? 'orange'
+                                                    : app.status === 'Pending'
+                                                        ? 'blue'
+                                                        : app.status === 'Estimate Pending Approval'
+                                                            ? 'yellow'
+                                                            : app.status === 'Estimate Approved'
+                                                                ? 'green'
+                                                                : app.status === 'Estimate Rejected'
+                                                                    ? 'purple'
+                                                                    : 'red'
+                                        }
                                         amt={`Rs. ${getAppointmentAmount(app).toLocaleString()}`}
                                         mechanics={mechanics}
                                         onAssign={handleAssign}

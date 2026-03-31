@@ -2,6 +2,11 @@ import './CustomerProfile.css';
 import { useState, useEffect } from 'react';
 import api from '../../../api/axios';
 
+const formatNpr = (amount) => {
+    const numericAmount = Number(amount || 0);
+    return `Rs. ${Math.round(numericAmount).toLocaleString()}`;
+};
+
 const CustomerProfile = () => {
     const [activeTab, setActiveTab] = useState('personal');
     const [profile, setProfile] = useState(null);
@@ -152,7 +157,7 @@ const CustomerProfile = () => {
                     <div className="customer-profile-stats-row">
                         <PHStat val={stats.services} label="Services" />
                         <div className="customer-profile-stats-divider"></div>
-                        <PHStat val={`$${stats.spent}`} label="Spent" />
+                        <PHStat val={formatNpr(stats.spent)} label="Spent" />
                         <div className="customer-profile-stats-divider"></div>
                         <PHStat val={`${stats.rating}★`} label="Rating" />
                     </div>

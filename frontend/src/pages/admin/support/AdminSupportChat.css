@@ -188,6 +188,23 @@
   word-wrap: break-word;
 }
 
+.admin-chat__media-image,
+.admin-chat__pending-image {
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 180px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #d1d5db;
+}
+
+.admin-chat__media-audio,
+.admin-chat__pending-audio {
+  display: block;
+  max-width: 240px;
+}
+
 .admin-chat__msg-bubble--mine {
   background: #dbeafe; /* Match mechanic chat mine bubble background */
   color: #1e3a8a; /* Match mechanic chat mine bubble text color */
@@ -211,4 +228,52 @@
   font-size: 10px;
   color: #9e9e9e;
   margin-top: 4px;
+}
+
+.admin-chat__pending {
+  max-width: 760px;
+  margin: 0 auto 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid #d1d5db;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.admin-chat__pending-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+  font-size: 11px;
+  font-weight: 800;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.admin-chat__pending-remove,
+.admin-chat__media-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.admin-chat__media-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.admin-chat__media-btn--recording {
+  color: #ea580c;
+  border-color: #fdba74;
+  background: #fff7ed;
 }

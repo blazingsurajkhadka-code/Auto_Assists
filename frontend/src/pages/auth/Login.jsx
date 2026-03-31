@@ -29,7 +29,7 @@ const Login = () => {
         setIsLoading(true);
         setError('');
 
-        const result = await login(formData.email, formData.password);
+        const result = await login(formData.email, formData.password, formData.rememberMe);
 
         setIsLoading(false);
         if (result.success) {
@@ -117,7 +117,7 @@ const Login = () => {
                         <div>
                             <div className="login-page__password-row">
                                 <label className="login-page__label">Password</label>
-                                <Link to="/register" className="login-page__forgot-link">Forgot password ?</Link>
+                                <Link to="/forgot-password" className="login-page__forgot-link">Forgot password ?</Link>
                             </div>
                             <div className="login-page__input-wrap">
                                 <span className="login-page__input-icon">

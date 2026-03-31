@@ -91,6 +91,10 @@
   background: #fff;
 }
 
+.login-page__right--solo {
+  min-height: 100vh;
+}
+
 .login__form-wrap {
   width: 100%;
   max-width: 400px;
@@ -132,6 +136,15 @@
   background: #fef2f2;
   border-left: 4px solid #ef4444;
   color: #b91c1c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.login-page__success {
+  padding: 0.75rem;
+  background: #ecfdf5;
+  border-left: 4px solid #10b981;
+  color: #047857;
   font-size: 12px;
   font-weight: 700;
 }
@@ -256,6 +269,20 @@
   text-align: center;
   color: #d1d5db;
   font-size: 10px;
+}
+
+.login-page__back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.login-page__back-link:hover {
+  color: #ea580c;
 }
 
 @media (min-width: 768px) {

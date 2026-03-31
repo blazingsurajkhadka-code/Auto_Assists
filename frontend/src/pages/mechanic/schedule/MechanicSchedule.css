@@ -11,6 +11,119 @@
   padding: 2rem 1.5rem 5rem;
 }
 
+.mechanic-schedule__availability-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding: 1.25rem;
+  background: #ffffff;
+  border: 1px solid #e2e2de;
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.mechanic-schedule__availability-eyebrow {
+  color: #ababab;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mechanic-schedule__availability-title {
+  margin: 0.35rem 0 0;
+  color: #1c1c1a;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.mechanic-schedule__availability-text {
+  margin: 0.45rem 0 0;
+  max-width: 44rem;
+  color: #6b6b67;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.mechanic-schedule__availability-actions {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: end;
+}
+
+.mechanic-schedule__availability-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mechanic-schedule__availability-badge--on {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.mechanic-schedule__availability-badge--off {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.mechanic-schedule__availability-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  justify-content: flex-end;
+}
+
+.mechanic-schedule__availability-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  border: 1px solid #d9ded5;
+  background: #ffffff;
+  color: #1c1c1a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 200ms ease;
+}
+
+.mechanic-schedule__availability-btn:hover {
+  border-color: #e85d04;
+  color: #e85d04;
+}
+
+.mechanic-schedule__availability-btn--muted:hover {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.mechanic-schedule__availability-btn--selected,
+.mechanic-schedule__availability-btn--selected:hover {
+  background: #e85d04;
+  border-color: #e85d04;
+  color: #ffffff;
+}
+
+.mechanic-schedule__availability-btn--selected-off,
+.mechanic-schedule__availability-btn--selected-off:hover {
+  background: #1c1c1a;
+  border-color: #1c1c1a;
+  color: #ffffff;
+}
+
+.mechanic-schedule__availability-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .mechanic-schedule__loading-wrap {
   height: 100%;
   display: flex;
@@ -235,6 +348,18 @@
 }
 
 @media (max-width: 900px) {
+  .mechanic-schedule__availability-card {
+    grid-template-columns: 1fr;
+  }
+
+  .mechanic-schedule__availability-actions {
+    justify-items: start;
+  }
+
+  .mechanic-schedule__availability-buttons {
+    justify-content: flex-start;
+  }
+
   .mechanic-schedule__stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

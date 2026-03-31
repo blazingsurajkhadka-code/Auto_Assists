@@ -205,10 +205,81 @@ const deleteCustomer = async (req, res) => {
     }
 };
 
+const updateCustomerByAdmin = async (req, res) => {
+    try {
+        const customerId = parseInt(req.params.id, 10);
+        const { name, email, phone } = req.body || {};
+
+        if (!Number.isInteger(customerId)) {
+            return res.status(400).json({ error: 'Invalid customer id' });
+        }
+
+        if (!name || !email) {
+            return res.status(400).json({ error: 'Name and email are required' });
+        }
+
+        const customer = await prisma.user.findUnique({
+            where: { id: customerId },
+            select: { id: true, role: true }
+        });
+
+        if (!customer || customer.role !== 'USER') {
+            return res.status(404).json({ error: 'Customer not found' });
+        }
+
+        const existingEmailUser = await prisma.user.findFirst({
+            where: {
+                email,
+                id: { not: customerId }
+            },
+            select: { id: true }
+        });
+
+        if (existingEmailUser) {
+            return res.status(400).json({ error: 'Email is already used by another account' });
+        }
+
+        const updatedCustomer = await prisma.user.update({
+            where: { id: customerId },
+            data: {
+                name: String(name).trim(),
+                email: String(email).trim(),
+                phone: phone ? String(phone).trim() : null
+            },
+            include: {
+                vehicles: true,
+                appointments: {
+                    select: { amount: true, status: true }
+                }
+            }
+        });
+
+        res.json({
+            id: updatedCustomer.id,
+            name: updatedCustomer.name,
+            email: updatedCustomer.email,
+            phone: updatedCustomer.phone || 'N/A',
+            visits: updatedCustomer.appointments.length,
+            spent: updatedCustomer.appointments
+                .filter((appointment) => appointment.status === 'Completed')
+                .reduce((sum, appointment) => sum + (appointment.amount || 0), 0)
+                .toFixed(2),
+            vehicles: updatedCustomer.vehicles.map((vehicle) => `${vehicle.make} ${vehicle.model}`)
+        });
+    } catch (error) {
+        console.error('Error updating customer:', error);
+        if (error?.code === 'P2002') {
+            return res.status(400).json({ error: 'Email is already used by another account' });
+        }
+        res.status(500).json({ error: 'Server error' });
+    }
+};
+
 module.exports = {
     getProfile,
     updateProfile,
     getAdminStats,
     getAllCustomers,
-    deleteCustomer
+    deleteCustomer,
+    updateCustomerByAdmin
 };

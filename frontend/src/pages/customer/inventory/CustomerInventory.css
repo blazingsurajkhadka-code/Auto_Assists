@@ -3,10 +3,7 @@
   grid-template-columns: 1fr;
   gap: 18px;
   padding: 22px;
-  background:
-    radial-gradient(circle at 10% 0%, rgba(234, 88, 12, 0.08), transparent 34%),
-    radial-gradient(circle at 90% 100%, rgba(14, 116, 144, 0.08), transparent 30%),
-    #f8fafc;
+  background: #ffffff;
 }
 
 .customer-inventory__header {
@@ -114,9 +111,9 @@
   flex-direction: column;
   border: 1px solid #dbe4ee;
   border-radius: 18px;
-  background: linear-gradient(180deg, #ffffff, #f8fbff);
+  background: #ffffff;
   padding: 18px;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
@@ -127,14 +124,14 @@
   left: 0;
   width: 100%;
   height: 4px;
-  background: linear-gradient(90deg, #f97316, #0ea5e9);
-  opacity: 0.7;
+  background: #e2e8f0;
+  opacity: 1;
 }
 
 .customer-inventory__card:hover {
-  transform: translateY(-3px);
-  border-color: #fdba74;
-  box-shadow: 0 18px 34px rgba(234, 88, 12, 0.16);
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.08);
 }
 
 .customer-inventory__card-head {
@@ -161,30 +158,24 @@
 
 .customer-inventory__warning-badge {
   display: inline-block;
-  background: #fef08a;
-  border: 1.5px solid #fbbf24;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
   color: #b45309;
   font-size: 0.7rem;
   font-weight: 900;
-  padding: 3px 6px;
-  border-radius: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
   white-space: nowrap;
-  animation: pulse-alert 2s infinite;
-}
-
-@keyframes pulse-alert {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.8; transform: scale(1.05); }
 }
 
 .customer-inventory__card.is-low-stock-alert {
-  border-color: #fbbf24;
-  background: linear-gradient(180deg, #fffbeb, #fef3c7);
-  box-shadow: 0 8px 20px rgba(251, 191, 36, 0.15);
+  border-color: #fed7aa;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(249, 115, 22, 0.08);
 }
 
 .customer-inventory__card.is-low-stock-alert::before {
-  background: linear-gradient(90deg, #f59e0b, #f97316);
+  background: #fb923c;
   opacity: 1;
 }
 
@@ -220,7 +211,7 @@
   width: 100%;
   border: 0;
   border-radius: 14px;
-  background: linear-gradient(135deg, #ea580c, #f97316);
+  background: #f97316;
   color: #fff;
   font-size: 0.95rem;
   font-weight: 900;
@@ -233,7 +224,7 @@
 
 .customer-inventory__add-btn:hover,
 .customer-inventory__checkout-btn:hover {
-  filter: brightness(1.05);
+  background: #ea580c;
   transform: translateY(-1px);
   box-shadow: 0 16px 24px rgba(249, 115, 22, 0.34);
 }

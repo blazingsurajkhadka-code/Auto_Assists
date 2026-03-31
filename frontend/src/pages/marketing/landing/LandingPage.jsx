@@ -1,43 +1,81 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Calendar, Shield, MessageSquare, Sparkles } from 'lucide-react';
+import {
+    ArrowRight,
+    CalendarRange,
+    CheckCircle2,
+    CircleDollarSign,
+    ClipboardCheck,
+    ShieldCheck,
+    UsersRound,
+    Wrench
+} from 'lucide-react';
 import Header from '../../../components/Header';
 import Footer from '../../../components/Footer';
 import './LandingPage.css';
 
 const LandingPage = () => {
-    const chartRef = useRef(null);
     const navigate = useNavigate();
 
-    useEffect(() => {
-        const chartEl = chartRef.current;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('landing-chart--visible');
-                    }
-                });
-            },
-            { threshold: 0.3 }
-        );
-
-        if (chartEl) observer.observe(chartEl);
-        return () => {
-            if (chartEl) observer.unobserve(chartEl);
-        };
-    }, []);
-
-    const primaryPages = [
-        { icon: <Calendar size={24} />, title: 'Features', desc: 'Modules, workflows, and capabilities.', path: '/features' },
-        { icon: <Shield size={24} />, title: 'Who It Is For', desc: 'Admin, mechanic, and customer roles.', path: '/roles' },
-        { icon: <Sparkles size={24} />, title: 'About Auto Assist', desc: 'Mission and product direction.', path: '/about' },
-        { icon: <MessageSquare size={24} />, title: 'Help Center', desc: 'Support process and assistance.', path: '/help-center' }
+    const heroHighlights = [
+        {
+            icon: <CalendarRange size={18} />,
+            title: 'Smart booking',
+            text: 'Live slot validation with working-day and conflict checks.'
+        },
+        {
+            icon: <ClipboardCheck size={18} />,
+            title: 'Estimate approval',
+            text: 'Mechanics can revise quotes before final billing.'
+        },
+        {
+            icon: <CircleDollarSign size={18} />,
+            title: 'Payment and invoice',
+            text: 'PDF invoices, payment confirmation, and email delivery.'
+        }
     ];
 
-    const secondaryPages = [
-        { title: 'Customer Stories', desc: 'Read real usage examples from service shops.', path: '/stories' },
-        { title: 'Release Notes', desc: 'See recent improvements and changes.', path: '/release-notes' }
+    const capabilityCards = [
+        {
+            icon: <CalendarRange size={20} />,
+            title: 'Bookings that respect real availability',
+            text: 'Customers choose service, date, and time while the backend checks working-day rules, conflicts, and live slot availability.'
+        },
+        {
+            icon: <ClipboardCheck size={20} />,
+            title: 'Estimate approval before final billing',
+            text: 'Mechanics can prepare, revise, and resend estimates, and customers approve them before the job moves toward final invoicing.'
+        },
+        {
+            icon: <CircleDollarSign size={20} />,
+            title: 'Connected payment and invoice flow',
+            text: 'Invoices, payment records, PDF delivery, and customer notifications stay tied to the exact service or parts order.'
+        }
+    ];
+
+    const roleCards = [
+        {
+            icon: <ShieldCheck size={18} />,
+            title: 'Admin control',
+            points: ['Appointments and customers', 'Mechanic oversight and revenue', 'Inventory, settings, and reporting']
+        },
+        {
+            icon: <Wrench size={18} />,
+            title: 'Mechanic workspace',
+            points: ['Assigned jobs and repair stages', 'Estimate edits and parts usage', 'Customer updates from the job flow']
+        },
+        {
+            icon: <UsersRound size={18} />,
+            title: 'Customer experience',
+            points: ['Self-service booking and cancellation', 'Estimate approval and payment access', 'Live tracking, invoices, and chat']
+        }
+    ];
+
+    const workflowSteps = [
+        { label: 'Book service', detail: 'Customer selects vehicle, date, and valid slot.' },
+        { label: 'Assign and inspect', detail: 'Garage assigns work and starts diagnosis.' },
+        { label: 'Approve estimate', detail: 'Customer reviews the estimate before final work.' },
+        { label: 'Finalize and pay', detail: 'Invoice, payment, PDF, and notifications complete the job.' }
     ];
 
     return (
@@ -45,182 +83,155 @@ const LandingPage = () => {
             <Header />
 
             <main className="landing-page__main">
-                <section className="landing-hero" id="top">
-                    <div className="landing-hero__radial"></div>
-                    <div className="landing-hero__grid"></div>
-
-                    <div className="landing-hero__content">
-                        <div className="landing-hero__badge">
-                            <span className="landing-hero__badge-dot"></span>
-                            Auto Assist Platform
-                        </div>
-
-                        <h1 className="landing-hero__title">
-                            Complete Garage Management,<br />
-                            <em>From Booking to Billing.</em>
-                        </h1>
-
-                        <p className="landing-hero__desc">
-                            Auto Assist connects appointments, mechanic assignments, parts inventory, invoices, payments, ratings, and customer support in one system.
-                        </p>
-
-                        <div className="landing-hero__cta-row">
-                            <button onClick={() => navigate('/register')} className="landing-btn landing-btn--primary">
-                                Create Service Account
-                            </button>
-                            <button onClick={() => navigate('/features')} className="landing-btn landing-btn--outline">
-                                View System Modules <ArrowRight size={20} />
-                            </button>
-                        </div>
-
-                        <div className="landing-hero__stats">
-                            {[
-                                { num: '7+', label: 'Core Service Modules' },
-                                { num: '3', label: 'Role-Based Dashboards' },
-                                { num: '1', label: 'Integrated Garage System' },
-                                { num: '24/7', label: 'Realtime Access & Updates' }
-                            ].map((stat) => (
-                                <div key={stat.label} className="landing-stat">
-                                    <div className="landing-stat__num">{stat.num}</div>
-                                    <div className="landing-stat__label">{stat.label}</div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                <section className="landing-section landing-section--muted landing-section--wide">
+                <section className="landing-top">
                     <div className="landing-container">
-                        <div className="landing-section__head">
-                            <div className="landing-section__eyebrow">Quick Navigation</div>
-                            <h2 className="landing-section__title">Explore your workflow pages.</h2>
-                            <p className="landing-section__subtitle">Open focused pages for platform modules, user roles, product updates, and support guidance.</p>
-                            <p className="landing-section__mini">Faster navigation for admins, mechanics, and customers.</p>
-                        </div>
+                        <div className="landing-top__copy landing-fade landing-fade--one">
+                            <div className="landing-top__layout">
+                                <div className="landing-top__main">
+                                    <div className="landing-eyebrow">Auto Assist Platform</div>
+                                    <h1 className="landing-top__title">Professional garage operations in one clean system.</h1>
+                                    <p className="landing-top__text">
+                                        Auto Assist connects booking, workshop progress, estimates, parts, invoices, payments, and customer communication
+                                        in one structured workflow for your service business.
+                                    </p>
 
-                        <div className="landing-page-link-grid">
-                            {primaryPages.map((item) => (
-                                <button
-                                    key={item.title}
-                                    type="button"
-                                    className="landing-page-link-card"
-                                    onClick={() => navigate(item.path)}
-                                >
-                                    <div className="landing-page-link-card__icon">{item.icon}</div>
-                                    <h3 className="landing-page-link-card__title">{item.title}</h3>
-                                    <p className="landing-page-link-card__desc">{item.desc}</p>
-                                    <span className="landing-page-link-card__cta">Open page <ArrowRight size={16} /></span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                <section className="landing-section landing-section--muted">
-                    <div className="landing-container landing-container--preview">
-                        <div className="landing-section__head">
-                            <div className="landing-section__eyebrow">Platform Preview</div>
-                            <h2 className="landing-section__title">A dashboard built for daily garage work.</h2>
-                        </div>
-
-                        <div className="landing-preview" ref={chartRef}>
-                            <div className="landing-preview__topbar">
-                                <div className="landing-preview__dots">
-                                    <div className="landing-preview__dot landing-preview__dot--red"></div>
-                                    <div className="landing-preview__dot landing-preview__dot--yellow"></div>
-                                    <div className="landing-preview__dot landing-preview__dot--green"></div>
-                                </div>
-                                <span className="landing-preview__title">Auto Assist Admin - Dashboard</span>
-                            </div>
-
-                            <div className="landing-preview__body">
-                                <div className="landing-preview__sidebar">
-                                    {['Overview', 'Appointments', 'Repairs', 'Inventory', 'Customers', 'Payments', 'Messages'].map((item, i) => (
-                                        <div key={item} className={`landing-preview__nav-item ${i === 0 ? 'landing-preview__nav-item--active' : ''}`}>
-                                            {item}
-                                        </div>
-                                    ))}
+                                    <div className="landing-top__actions">
+                                        <button onClick={() => navigate('/register')} className="landing-button landing-button--primary">
+                                            Create Account
+                                        </button>
+                                        <button onClick={() => navigate('/login')} className="landing-button landing-button--secondary">
+                                            Sign In <ArrowRight size={18} />
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div className="landing-preview__content">
-                                    <div className="landing-preview__meta-row">
-                                        <span>Monday, March 02</span>
-                                        <span className="landing-preview__meta-status">
-                                            <span className="landing-preview__meta-dot"></span>
-                                            All systems operational
-                                        </span>
+                                <div className="landing-top__side">
+                                    <div className="landing-top__side-head">
+                                        <span className="landing-top__side-label">Platform Summary</span>
+                                        <span className="landing-top__side-badge">Live</span>
                                     </div>
 
-                                    <div className="landing-preview__kpi-grid">
-                                        {[
-                                            { label: "Today's Jobs", val: '14', change: 'up 3 from yesterday', warning: false },
-                                            { label: 'Revenue', val: '$3,840', change: 'up 12% this week', warning: false },
-                                            { label: 'Pending', val: '5', change: '2 awaiting parts', warning: true },
-                                            { label: 'Completed', val: '9', change: 'up 64% rate today', warning: false }
-                                        ].map((stat) => (
-                                            <div key={stat.label} className="landing-preview__kpi-card">
-                                                <div className="landing-preview__kpi-label">{stat.label}</div>
-                                                <div className="landing-preview__kpi-value">{stat.val}</div>
-                                                <div className={`landing-preview__kpi-change ${stat.warning ? 'landing-preview__kpi-change--warn' : 'landing-preview__kpi-change--ok'}`}>
-                                                    {stat.change}
+                                    <div className="landing-top__mini-stats">
+                                        <div className="landing-top__mini-stat">
+                                            <strong>3</strong>
+                                            <span>Role panels</span>
+                                        </div>
+                                        <div className="landing-top__mini-stat">
+                                            <strong>PDF</strong>
+                                            <span>Invoices ready</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="landing-top__highlights">
+                                        {heroHighlights.map((item) => (
+                                            <article key={item.title} className="landing-top__highlight">
+                                                <span className="landing-top__highlight-icon">{item.icon}</span>
+                                                <div>
+                                                    <h3>{item.title}</h3>
+                                                    <p>{item.text}</p>
                                                 </div>
+                                            </article>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="landing-section">
+                    <div className="landing-container">
+                        <div className="landing-section__header landing-fade landing-fade--three">
+                            <div className="landing-eyebrow">Core Capabilities</div>
+                            <h2 className="landing-section__title">The pieces your garage actually needs, structured clearly.</h2>
+                        </div>
+
+                        <div className="landing-capabilities">
+                            {capabilityCards.map((card) => (
+                                <article key={card.title} className="landing-panel landing-panel--card landing-lift">
+                                    <div className="landing-panel__icon">{card.icon}</div>
+                                    <h3>{card.title}</h3>
+                                    <p>{card.text}</p>
+                                </article>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                <section className="landing-section landing-section--soft">
+                    <div className="landing-container">
+                        <div className="landing-workflow">
+                            <div className="landing-workflow__copy landing-fade landing-fade--two">
+                                <div className="landing-eyebrow">Service Flow</div>
+                                <h2 className="landing-section__title">A cleaner path from intake to handover.</h2>
+                                <p className="landing-section__text">
+                                    The system follows the same sequence your team already works through, so the interface feels organized
+                                    instead of overloaded.
+                                </p>
+                            </div>
+
+                            <div className="landing-panel landing-workflow__panel">
+                                {workflowSteps.map((step, index) => (
+                                    <div key={step.label} className="landing-flow-item">
+                                        <div className="landing-flow-item__count">0{index + 1}</div>
+                                        <div className="landing-flow-item__body">
+                                            <h3>{step.label}</h3>
+                                            <p>{step.detail}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="landing-section">
+                    <div className="landing-container">
+                        <div className="landing-section__header landing-fade landing-fade--three">
+                            <div className="landing-eyebrow">Role-Based Experience</div>
+                            <h2 className="landing-section__title">Every panel focuses on the person doing the work.</h2>
+                        </div>
+
+                        <div className="landing-roles">
+                            {roleCards.map((role) => (
+                                <article key={role.title} className="landing-panel landing-panel--role landing-lift">
+                                    <div className="landing-role__head">
+                                        <span className="landing-panel__icon">{role.icon}</span>
+                                        <h3>{role.title}</h3>
+                                    </div>
+                                    <div className="landing-role__list">
+                                        {role.points.map((point) => (
+                                            <div key={point} className="landing-role__item">
+                                                <CheckCircle2 size={15} />
+                                                <span>{point}</span>
                                             </div>
                                         ))}
                                     </div>
-
-                                    <div className="landing-preview__chart-card">
-                                        <div className="landing-preview__chart-title">Weekly Revenue - Last 8 Weeks</div>
-                                        <div className="landing-preview__chart-bars">
-                                            {[45, 60, 40, 75, 55, 85, 65, 95].map((h, i) => (
-                                                <div
-                                                    key={h + i}
-                                                    className={`landing-chart__bar landing-chart__bar--${h} ${i === 7 ? 'landing-chart__bar--highlight' : 'landing-chart__bar--normal'}`}
-                                                ></div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <section className="landing-section landing-section--wide">
-                    <div className="landing-container">
-                        <div className="landing-section__head">
-                            <div className="landing-section__eyebrow">More Information</div>
-                            <h2 className="landing-section__title">Company updates and platform news</h2>
-                        </div>
-
-                        <div className="landing-page-link-grid landing-page-link-grid--two">
-                            {secondaryPages.map((item) => (
-                                <button
-                                    key={item.title}
-                                    type="button"
-                                    className="landing-page-link-card"
-                                    onClick={() => navigate(item.path)}
-                                >
-                                    <h3 className="landing-page-link-card__title">{item.title}</h3>
-                                    <p className="landing-page-link-card__desc">{item.desc}</p>
-                                    <span className="landing-page-link-card__cta">Open page <ArrowRight size={16} /></span>
-                                </button>
+                                </article>
                             ))}
                         </div>
                     </div>
                 </section>
 
                 <section className="landing-cta">
-                    <div className="landing-cta__radial"></div>
-                    <div className="landing-cta__content">
-                        <h2 className="landing-cta__title">Ready to streamline<br />your service center?</h2>
-                        <p className="landing-cta__text">Run bookings, repairs, parts, billing, and customer communication from one connected platform.</p>
-                        <div className="landing-cta__actions">
-                            <button onClick={() => navigate('/register')} className="landing-btn landing-btn--primary landing-btn--cta">
-                                Start Managing Operations
-                            </button>
-                            <button onClick={() => navigate('/login')} className="landing-btn landing-btn--dark">
-                                Dashboard Login
-                            </button>
+                    <div className="landing-container">
+                        <div className="landing-cta__panel">
+                            <div className="landing-cta__copy">
+                                <div className="landing-eyebrow landing-eyebrow--dark">Ready To Use</div>
+                                <h2 className="landing-cta__title">Give your garage a sharper digital front door.</h2>
+                                <p className="landing-cta__text">
+                                    Replace scattered booking, billing, and workshop follow-up with one system that looks professional and works cleanly every day.
+                                </p>
+                            </div>
+
+                            <div className="landing-cta__actions">
+                                <button onClick={() => navigate('/register')} className="landing-button landing-button--primary">
+                                    Start Now
+                                </button>
+                                <button onClick={() => navigate('/features')} className="landing-button landing-button--secondary landing-button--secondary-dark">
+                                    View Features
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </section>
